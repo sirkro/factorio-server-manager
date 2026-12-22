@@ -83,10 +83,10 @@ source ~/.bashrc
 fsm-build
 ```
 
-Default admin credentials are printed to docker logs on first run:
+The initial password for the user `admin` is saved on first run:
 
 ```bash
-docker logs ofsm 2>&1 | grep -i "password\|username"
+docker exec ofsm cat /opt/fsm-data/admin-credentials.txt
 ```
 
 ## Notes

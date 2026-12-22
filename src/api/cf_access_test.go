@@ -125,7 +125,7 @@ func TestCfAccessLogsMatchingUserIn(t *testing.T) {
 	}
 	assert.Equal(t, 1, f.fetches, "keys are cached")
 
-	w := f.do("GET", "/api/logout", token, "")
+	w := f.do("POST", "/api/logout", token, "")
 	assert.Equal(t, http.StatusOK, w.Code)
 	assert.JSONEq(t, `{"redirect":"/cdn-cgi/access/logout"}`, w.Body.String())
 
@@ -261,13 +261,13 @@ func TestCfAccessAndPasswordLogin(t *testing.T) {
 	// a matching Access user wins over the session
 	w = f.do("GET", "/api/user/status", token, "", cookies...)
 	assert.Contains(t, w.Body.String(), `"username":"boss"`)
-	w = f.do("GET", "/api/logout", "", "", cookies...)
+	w = f.do("POST", "/api/logout", "", "", cookies...)
 	assert.Contains(t, w.Body.String(), "logged out")
 
 	// an unreadable cookie, e.g. after the encryption key changed, does not block Access
 	stale := &http.Cookie{Name: sessionCookieName, Value: "stale"}
 	assert.Equal(t, http.StatusOK, f.do("GET", "/api/user/status", token, "", stale).Code)
-	assert.Equal(t, http.StatusOK, f.do("GET", "/api/logout", token, "", stale).Code)
+	assert.Equal(t, http.StatusOK, f.do("POST", "/api/logout", token, "", stale).Code)
 	assert.Equal(t, http.StatusUnauthorized, f.do("GET", "/api/user/status", "", "", stale).Code)
 }
 

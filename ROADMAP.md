@@ -133,7 +133,6 @@
 - Public URL setting for share links (for servers behind NAT)
 
 ### Authentication
-- Delete admin-credentials.txt on password change
 - Proper FSM login (registration form on first launch)
 
 ### Setup helper / Docker
@@ -141,7 +140,6 @@
 - Do not append the alias to ~/.bashrc twice
 
 ### Servers
-- Delete admin-credentials.txt on password change (Authentication)
 - Log the sync mode (match/add)
 - Update indicator for installed Factorio builds (stable/experimental), with save-backup warning
 - Check the recycler entry in mod-list.json for 2.0 servers

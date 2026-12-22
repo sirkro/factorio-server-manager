@@ -12,11 +12,11 @@ export default {
         return response.data;
     },
     delete: async (save, serverId) => {
-        const response = await client.get(`${base(serverId)}/rm/${save.name}`);
+        const response = await client.post(`${base(serverId)}/rm/${save.name}`);
         return response.data;
     },
     create: async (name, serverId) => {
-        const response = await client.get(`${base(serverId)}/create/${name}`);
+        const response = await client.post(`${base(serverId)}/create/${name}`);
         return response.data;
     },
     upload: async (file, serverId) => {

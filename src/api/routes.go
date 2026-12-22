@@ -36,6 +36,7 @@ func ServerOffMiddleware(next http.Handler) http.Handler {
 
 func NewRouter() *mux.Router {
 	mainRouter := mux.NewRouter().StrictSlash(true)
+	mainRouter.Use(RequestGuardMiddleware)
 	mainRouter.Use(CfAccessMiddleware)
 
 	// create subrouter for authenticated calls
@@ -290,7 +291,7 @@ var apiRoutes = Routes{
 		false,
 	}, {
 		"ScopedRemoveSave",
-		"GET",
+		"POST",
 		"/servers/{serverID}/saves/rm/{save}",
 		RemoveSave,
 		false,
@@ -368,7 +369,7 @@ var apiRoutes = Routes{
 		false,
 	}, {
 		"ScopedCreateSave",
-		"GET",
+		"POST",
 		"/servers/{serverID}/saves/create/{save}",
 		CreateSaveHandler,
 		true,
@@ -603,13 +604,13 @@ var apiRoutes = Routes{
 		false,
 	}, {
 		"RemoveSave",
-		"GET",
+		"POST",
 		"/saves/rm/{save}",
 		RemoveSave,
 		false,
 	}, {
 		"CreateSave",
-		"GET",
+		"POST",
 		"/saves/create/{save}",
 		CreateSaveHandler,
 		true,
@@ -669,13 +670,13 @@ var apiRoutes = Routes{
 		true,
 	}, {
 		"StopServer",
-		"GET",
+		"POST",
 		"/server/stop",
 		StopServer,
 		false,
 	}, {
 		"KillServer",
-		"GET",
+		"POST",
 		"/server/kill",
 		KillServer,
 		false,
@@ -753,7 +754,7 @@ var apiRoutes = Routes{
 		false,
 	}, {
 		"LogoutUser",
-		"GET",
+		"POST",
 		"/logout",
 		LogoutUser,
 		false,
@@ -839,7 +840,7 @@ var apiRoutes = Routes{
 		false,
 	}, {
 		"ModPortalLogout",
-		"GET",
+		"POST",
 		"/mods/portal/logout",
 		ModPortalLogoutHandler,
 		false,

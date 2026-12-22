@@ -56,7 +56,7 @@ export default {
         return response.data;
     },
     stop: async (serverId) => {
-        const response = serverId ? await client.post(`/api/servers/${serverId}/stop`) : await client.get('/api/server/stop');
+        const response = serverId ? await client.post(`/api/servers/${serverId}/stop`) : await client.post('/api/server/stop');
         return response.data;
     },
     start: async (ip, port, savefile, serverId) => {
@@ -80,7 +80,7 @@ export default {
         return response.data;
     },
     kill: async (serverId) => {
-        const response = serverId ? await client.post(`/api/servers/${serverId}/kill`) : await client.get('/api/server/kill');
+        const response = serverId ? await client.post(`/api/servers/${serverId}/kill`) : await client.post('/api/server/kill');
         return response.data;
     },
     deleteServer: async (serverId) => {

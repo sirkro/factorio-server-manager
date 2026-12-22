@@ -47,8 +47,10 @@ func SetupAuth() {
 	}
 	sessionStore = sessions.NewCookieStore(cookieEncryptionKey)
 	sessionStore.Options = &sessions.Options{
-		Path:   "/",
-		Secure: config.Secure,
+		Path:     "/",
+		Secure:   config.Secure,
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
 	}
 
 	setupCfAccess(config)
@@ -85,14 +87,27 @@ func SetupAuth() {
 
 		log.Println("Created default admin user. Please change it's password as soon as possible.")
 		log.Printf("Username: %s", user.Username)
-		fmt.Fprintf(os.Stderr, "[FSM] Default admin password: %s\n", password)
-		if dir := bootstrap.GetConfig().FsmDataDir; dir != "" {
-			_ = os.MkdirAll(dir, 0755)
-			if err := os.WriteFile(filepath.Join(dir, "admin-credentials.txt"), []byte(password+"\n"), 0600); err != nil {
-				log.Printf("Cannot save initial admin password: %v", err)
-			}
+		if err := saveInitialPassword(password); err != nil {
+			// the only other way to hand it over
+			log.Printf("Cannot save initial admin password: %v", err)
+			fmt.Fprintf(os.Stderr, "[FSM] Default admin password: %s\n", password)
+		} else {
+			log.Printf("The password is in %s", initialPasswordFile())
 		}
 	}
+}
+
+// initialPasswordFile holds the generated admin password until it is changed.
+// It is kept out of the log, because logs are often collected elsewhere.
+func initialPasswordFile() string {
+	return filepath.Join(bootstrap.GetConfig().FsmDataDir, "admin-credentials.txt")
+}
+
+func saveInitialPassword(password string) error {
+	if err := os.MkdirAll(filepath.Dir(initialPasswordFile()), 0755); err != nil {
+		return err
+	}
+	return os.WriteFile(initialPasswordFile(), []byte(password+"\n"), 0600)
 }
 
 func (a *Auth) checkPassword(username, password string) error {
@@ -291,6 +306,12 @@ func (a *Auth) changePassword(username, password string) error {
 	if result.Error != nil {
 		log.Printf("Error resaving user in database: %s", result.Error)
 		return result.Error
+	}
+
+	if username == "admin" {
+		if err := os.Remove(initialPasswordFile()); err != nil && !os.IsNotExist(err) {
+			log.Printf("Cannot remove the initial admin password: %v", err)
+		}
 	}
 
 	return nil

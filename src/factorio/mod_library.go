@@ -167,6 +167,9 @@ func assetFromInfo(info map[string]interface{}, fileName, artifactPath, sourceTy
 
 // ImportModZipToLibrary импортирует zip файл в библиотеку
 func ImportModZipToLibrary(db *gorm.DB, reader io.Reader, fileName, sourceType, sourceRef string) (ModAsset, error) {
+	if err := ValidateFileName(fileName); err != nil {
+		return ModAsset{}, err
+	}
 	if err := ensureModLibraryDir(); err != nil {
 		return ModAsset{}, err
 	}
@@ -284,10 +287,13 @@ func ImportPortalModToLibraryProgress(db *gorm.DB, downloadURL, fileName, modNam
 	}
 
 	// Скачиваем файл
-	fullURL := "https://mods.factorio.com" + downloadURL + "?username=" + creds.Username + "&token=" + creds.Userkey
-	resp, err := http.Get(fullURL)
+	fullURL, err := creds.DownloadURL(downloadURL)
 	if err != nil {
 		return ModAsset{}, err
+	}
+	resp, err := http.Get(fullURL)
+	if err != nil {
+		return ModAsset{}, withoutURL(err)
 	}
 	defer resp.Body.Close()
 

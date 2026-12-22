@@ -140,8 +140,7 @@ func (config *Config) updateConfigFile() {
 		// password is "factorio" .. change it
 		conf.FactorioRconPass = GenerateRandomPassword()
 
-		log.Println("Rcon password default one or empty, generated new one:")
-		log.Printf("Password: %s", conf.FactorioRconPass)
+		log.Printf("Rcon password default one or empty, generated new one in %s", config.ConfFile)
 
 		resave = true
 	}

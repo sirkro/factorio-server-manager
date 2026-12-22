@@ -90,10 +90,13 @@ func (credentials *Credentials) Del() error {
 	return nil
 }
 
-func (credentials *Credentials) DownloadURL(downloadPath string) string {
-	downloadURL, err := url.Parse("https://mods.factorio.com" + downloadPath)
-	if err != nil {
-		return "https://mods.factorio.com" + downloadPath
+// DownloadURL adds the login to a download path of the mod portal. The path can
+// come from a request, so it must not be able to point to another host.
+func (credentials *Credentials) DownloadURL(downloadPath string) (string, error) {
+	downloadURL, err := url.Parse(modPortalURL + downloadPath)
+	if err != nil || !strings.HasPrefix(downloadPath, "/") ||
+		downloadURL.User != nil || downloadURL.Scheme+"://"+downloadURL.Host != modPortalURL {
+		return "", errors.New("invalid mod portal download path")
 	}
 
 	query := downloadURL.Query()
@@ -101,7 +104,7 @@ func (credentials *Credentials) DownloadURL(downloadPath string) string {
 	query.Set("token", strings.TrimSpace(credentials.Userkey))
 	downloadURL.RawQuery = query.Encode()
 
-	return downloadURL.String()
+	return downloadURL.String(), nil
 }
 
 func (credentials *Credentials) Validate() error {
@@ -124,7 +127,7 @@ func (credentials *Credentials) Validate() error {
 
 	resp, err := http.Get(validateURL.String())
 	if err != nil {
-		return fmt.Errorf("validating Factorio credentials: %w", err)
+		return fmt.Errorf("validating Factorio credentials: %w", withoutURL(err))
 	}
 	defer resp.Body.Close()
 

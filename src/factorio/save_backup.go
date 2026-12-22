@@ -293,6 +293,12 @@ func TogglePinBackup(server *Server, name string) (bool, error) {
 }
 
 func RenameBackup(server *Server, oldName, newName string) error {
+	if err := ValidateFileName(oldName); err != nil {
+		return err
+	}
+	if _, err := ValidateSaveName(newName); err != nil {
+		return err
+	}
 	oldPath := filepath.Join(server.Paths.BackupsDir, oldName)
 	newPath := filepath.Join(server.Paths.BackupsDir, newName)
 	if err := os.Rename(oldPath, newPath); err != nil {

@@ -248,20 +248,6 @@ countdown_or_reconfig() {
 }
 
 show_ready() {
-    local FIRST=$1
-    if [ "$FIRST" = "1" ]; then
-        for i in $(seq 1 10); do
-            grep -q "Default admin password" $LOG_FILE 2>/dev/null && break
-            sleep 1
-        done
-        PASS=$(grep "Default admin password" $LOG_FILE 2>/dev/null | tail -1 | awk '{print $NF}')
-        if [ -n "$PASS" ]; then
-            echo "$PASS" > $CREDS_FILE
-            chmod 600 $CREDS_FILE
-        fi
-    fi
-
-    SAVED_PASS=$(cat $CREDS_FILE 2>/dev/null)
     DISPLAY_IP=${CONTAINER_IP:-${HOST_IP}}
 
     echo ""
@@ -271,9 +257,10 @@ show_ready() {
     printf "  URL:  http://%s:%s\n" "${DISPLAY_IP}" "${HTTP_PORT}"
     printf "  UDP:  %s-%s/udp\n" "${UDP_START}" "${UDP_END}"
     echo "  User: admin"
-    if [ -n "$SAVED_PASS" ]; then
-        printf "  Pass: %s\n" "${SAVED_PASS}"
-        echo "  (initial password, change after login)"
+    # the password itself stays out of the log, which is often collected elsewhere
+    if [ -s "$CREDS_FILE" ]; then
+        echo "  Pass: see $CREDS_FILE"
+        echo "  (initial password, the file is removed when you change it)"
     fi
     echo "----------------------------------------"
     echo "  Reconfigure:"
@@ -320,7 +307,6 @@ if [ ! -f "$SETUP_CONF" ]; then
 fi
 
 . $SETUP_CONF
-FIRST_RUN=0
 
 if [ -t 0 ]; then
     if ! countdown_or_reconfig; then
@@ -355,11 +341,7 @@ for i in $(seq 1 8); do
 done
 echo " done!"
 
-if grep -q "Created default admin user" $LOG_FILE 2>/dev/null; then
-    FIRST_RUN=1
-fi
-
-show_ready $FIRST_RUN
+show_ready
 
 tail -f $LOG_FILE &
 TAIL_PID=$!

@@ -2,6 +2,20 @@
 
 Changes of this fork. History of the original project: [CHANGELOG-upstream.md](CHANGELOG-upstream.md). Detailed items: [ROADMAP.md](ROADMAP.md).
 
+## [6.9.1] - 2026-12-22
+### Security
+- Changes requested by other websites are rejected, and the UI cannot be shown inside another page. Deleting and creating saves, stop, kill and both logouts are now `POST` instead of `GET`
+- The initial admin password, the RCON password, `password`, `game_password` and `token` from the server settings, and the mod portal token no longer end up in the log. The initial admin password is in `admin-credentials.txt` in the data folder, which is removed when the password is changed
+- Mod downloads only go to mods.factorio.com, so the mod portal token cannot be sent elsewhere
+- Names of backups, mod files and mod packs cannot point outside their folder
+- The user list no longer contains password hashes
+- At most 10 failed logins per minute and address, and a limit on the size of requests
+- Session cookie: `HttpOnly`, `SameSite=Lax`, and `Secure` when opened over HTTPS
+- axios 1.22.0
+
+### Fixed
+- An unexpected websocket message, or a console command without RCON, crashed FSM
+
 ## [6.9.0] - 2026-12-22
 ### Changed
 - Login through Cloudflare Access: the email from Access is matched with the email of an FSM user. Without a match an "Access denied" page is shown. `FSM_CF_ACCESS_ADMINS` from 6.8.0 is gone

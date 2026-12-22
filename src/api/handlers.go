@@ -56,6 +56,10 @@ func ReadRequestBody(w http.ResponseWriter, r *http.Request) (body []byte, resp 
 	if err != nil {
 		resp = fmt.Sprintf("%s: %s", readHttpBodyError, err)
 		log.Println(resp)
+		if strings.Contains(err.Error(), "request body too large") {
+			w.WriteHeader(http.StatusRequestEntityTooLarge)
+			return
+		}
 		w.WriteHeader(http.StatusInternalServerError)
 	}
 	return
@@ -677,6 +681,15 @@ func LoginUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	client := clientAddress(r)
+	if !loginLimit.start(client, time.Now()) {
+		log.Printf("Too many failed logins from %s", client)
+		resp = "Too many failed logins, try again in a minute"
+		w.Header().Set("Retry-After", strconv.Itoa(int(loginWindow.Seconds())))
+		w.WriteHeader(http.StatusTooManyRequests)
+		return
+	}
+
 	log.Printf("Logging in user: %s", user.Username)
 
 	err = auth.checkPassword(user.Username, user.Password)
@@ -687,11 +700,14 @@ func LoginUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	loginLimit.succeeded(client)
+
 	session, resp, err := ReadSessionStore(w, r, sessionCookieName)
 	if err != nil {
 		return
 	}
 
+	session.Options.Secure = secureCookie(r)
 	session.Values["username"] = user.Username
 
 	resp, err = SaveSession(w, r, session)
@@ -781,6 +797,10 @@ func ListUsers(w http.ResponseWriter, r *http.Request) {
 		resp = fmt.Sprintf("Error listing users: %s", err)
 		log.Println(resp)
 		return
+	}
+
+	for i := range users {
+		users[i].Password = ""
 	}
 
 	resp = users
@@ -965,6 +985,13 @@ func GetServerSettings(w http.ResponseWriter, r *http.Request) {
 	log.Printf("Sent server settings response (%d keys)", len(settings))
 }
 
+// secretSettings are the keys of server-settings.json that must not be logged.
+var secretSettings = map[string]bool{
+	"password":      true,
+	"token":         true,
+	"game_password": true,
+}
+
 func UpdateServerSettings(w http.ResponseWriter, r *http.Request) {
 	var resp interface{}
 
@@ -991,7 +1018,11 @@ func UpdateServerSettings(w http.ResponseWriter, r *http.Request) {
 			}
 			oldV, exists := existingForDiff[k]
 			if !exists || fmt.Sprintf("%v", oldV) != fmt.Sprintf("%v", v) {
-				log.Printf("Settings changed: %s = %v", k, v)
+				if secretSettings[k] {
+					log.Printf("Settings changed: %s (value hidden)", k)
+				} else {
+					log.Printf("Settings changed: %s = %v", k, v)
+				}
 			}
 		}
 	}

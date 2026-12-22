@@ -2,6 +2,7 @@ package websocket
 
 import (
 	"reflect"
+	"sync"
 
 	"github.com/OpenFactorioServerManager/factorio-server-manager/bootstrap"
 )
@@ -66,6 +67,9 @@ type wsHub struct {
 	// a list of all rooms
 	rooms map[string]*wsRoom
 
+	// guards rooms, which are created from many goroutines
+	roomsMu sync.Mutex
+
 	// register a client to this hub
 	register chan *wsClient
 
@@ -105,10 +109,17 @@ func init() {
 // remove a client from this hub and all of its rooms
 func (hub *wsHub) removeClient(client *wsClient) {
 	delete(hub.clients, client)
-	close(client.send)
+	hub.roomsMu.Lock()
+	rooms := make([]*wsRoom, 0, len(hub.rooms))
 	for _, room := range hub.rooms {
+		rooms = append(rooms, room)
+	}
+	hub.roomsMu.Unlock()
+	for _, room := range rooms {
 		room.unregister <- client
 	}
+	// only now no room can send to the client any more
+	close(client.send)
 }
 
 // run starts a websocket hub, this has to be done in a subroutine `go hub.run()`
@@ -148,6 +159,8 @@ func (hub *wsHub) Broadcast(message interface{}) {
 // get a websocket room or create it, if it doesn't exist yet.
 // Also starts the rooms subroutine `wsRoom.run()`
 func (hub *wsHub) GetRoom(name string) *wsRoom {
+	hub.roomsMu.Lock()
+	defer hub.roomsMu.Unlock()
 	if room, ok := hub.rooms[name]; ok {
 		return room
 	} else {
@@ -200,14 +213,16 @@ func (room *wsRoom) run() {
 				select {
 				case client.send <- message:
 				default:
-					room.unregister <- client
+					// this goroutine also reads room.unregister
+					delete(room.clients, client)
 				}
 			}
 
 			// some hardcoded stuff for gamelog room
-			if room.name == "gamelog" {
+			// clients can send any JSON value
+			if line, ok := message.Message.(string); ok && room.name == "gamelog" {
 				// add the line to the cache
-				LogCache = append(LogCache, message.Message.(string))
+				LogCache = append(LogCache, line)
 				config := bootstrap.GetConfig()
 
 				// When cache is bigger than max size, delete one line

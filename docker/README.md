@@ -64,7 +64,7 @@ a couple of minutes, if configuration parameters are set correctly.
 
 ## Updating Credentials, adding and deleting users.
 
-An admin user is created initially using the credentials defined in the factorio-server-manager config file. When you haven't specified one, a random password will be logged in the container output (`docker logs factorio-server-manager`).
+An admin user is created initially using the credentials defined in the factorio-server-manager config file. When you haven't specified one, a random password is saved in `fsm-data/admin-credentials.txt`.
 
 Users can be added and deleted on the settings page.
 
