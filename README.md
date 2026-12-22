@@ -75,10 +75,72 @@ If FSM runs behind a `cloudflared` tunnel with a Cloudflare Access application i
 | `FSM_CF_ACCESS_AUD` | The Application Audience (AUD) tag of the Access application (Zero Trust > Access controls > Applications > your app) |
 | `FSM_CF_ACCESS_ADMINS` | Comma separated emails to log in as admin, or `*` for everyone the Access policy lets through |
 
-* Docker: add them as `-e NAME=value` lines to the `docker run` command in `/opt/fsm-data/fsm-start.sh`, or under `environment:` in `docker-compose.yml`. Running the setup wizard again rewrites those files.
+* Docker: add them as `-e NAME=value` lines to the `docker run` command in `/opt/fsm-data/fsm-start.sh`, or under `environment:` in `docker-compose.yml`. Running the setup wizard again rewrites those files. For a complete stack, see [below](#docker-compose-stack-with-cloudflared).
 * Linux and Windows without Docker: set them in the environment `start.sh` or `start.bat` runs in, or use `cf_access_team_domain`, `cf_access_aud` and `cf_access_admins` in `conf.json`.
 
 FSM checks the signature, issuer, audience and expiry of the token on every request, so it needs outbound HTTPS to your team domain. Everyone else, and requests that do not come through Access, still get the login form. Logging out also ends the Access session. Access admins have no FSM password and are not listed under Users.
+
+### Docker Compose stack with cloudflared
+
+FSM and `cloudflared` run in the same stack. The web UI is only reachable through the tunnel, so it has no published port. The game itself uses UDP, which the tunnel does not carry: players connect directly to your public IP, so forward the UDP ports in your router.
+
+1. In Cloudflare, create a tunnel (Networking > Tunnels) and copy the token from the install command it shows. Under the tunnel's routes, add a published application with your hostname and the service URL `http://fsm:80`.
+2. Create an Access application (self-hosted) for the same hostname, with a policy that lets your admins in. Copy its AUD tag.
+3. In a new folder, create the file that otherwise comes from the setup wizard. FSM does not start without it:
+
+   ```bash
+   mkdir -p fsm-data factorio-server
+   cat > fsm-data/setup.conf << 'CONF'
+   HOST_IP=203.0.113.10
+   HTTP_PORT=80
+   UDP_START=34197
+   UDP_END=34206
+   CONF
+   ```
+
+   `HOST_IP` is only shown in the startup banner. Keep `HTTP_PORT=80`.
+
+4. Create `.env` next to the compose file and keep it out of git, since the tunnel token is a secret:
+
+   ```bash
+   TUNNEL_TOKEN=<tunnel token>
+   FSM_SERVER_IP=<public IP or hostname players connect to>
+   FSM_CF_ACCESS_TEAM_DOMAIN=myteam.cloudflareaccess.com
+   FSM_CF_ACCESS_AUD=<AUD tag>
+   FSM_CF_ACCESS_ADMINS=you@example.com,friend@example.com
+   ```
+
+5. Create `docker-compose.yml`:
+
+   ```yaml
+   services:
+     fsm:
+       image: ghcr.io/sirkro/factorio-server-manager:6.8.0
+       restart: unless-stopped
+       environment:
+         FSM_SERVER_IP: ${FSM_SERVER_IP}
+         FSM_CF_ACCESS_TEAM_DOMAIN: ${FSM_CF_ACCESS_TEAM_DOMAIN}
+         FSM_CF_ACCESS_AUD: ${FSM_CF_ACCESS_AUD}
+         FSM_CF_ACCESS_ADMINS: ${FSM_CF_ACCESS_ADMINS}
+       ports:
+         - "34197-34206:34197-34206/udp"
+       volumes:
+         - ./fsm-data:/opt/fsm-data
+         - ./factorio-server:/opt/factorio-server
+
+     cloudflared:
+       image: cloudflare/cloudflared:2026.12.2
+       restart: unless-stopped
+       command: tunnel --no-autoupdate run
+       environment:
+         TUNNEL_TOKEN: ${TUNNEL_TOKEN}
+       depends_on:
+         - fsm
+   ```
+
+6. Start it with `docker compose up -d` and open the hostname. `docker compose logs fsm` should show `Cloudflare Access login enabled for ...`, and it also shows the initial password for the `admin` user.
+
+Back up both folders: `fsm-data` holds the users and save backups, `factorio-server` the servers with their saves and mods. Recreating the `fsm` container stops the running Factorio servers.
 
 ## Building from source
 See [DEVELOPMENT.md](DEVELOPMENT.md).
