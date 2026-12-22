@@ -67,25 +67,31 @@ Run the wizard with your folder mounted (`-v C:\fsm-data:/opt/fsm-data`, without
 
 ## Login through Cloudflare Access
 
-If FSM runs behind a `cloudflared` tunnel with a Cloudflare Access application in front, admins who have passed Access are logged in without the FSM login form. Set these environment variables for the FSM process:
+If FSM runs behind a `cloudflared` tunnel with a Cloudflare Access application in front, users who have passed Access are logged in without the FSM login form. Who gets through is configured in the Access policy in the Cloudflare dashboard. FSM then logs them in as the user with the same email. Set these environment variables for the FSM process:
 
 | Variable | Value |
 |---|---|
 | `FSM_CF_ACCESS_TEAM_DOMAIN` | Your team domain, e.g. `myteam.cloudflareaccess.com` |
 | `FSM_CF_ACCESS_AUD` | The Application Audience (AUD) tag of the Access application (Zero Trust > Access controls > Applications > your app) |
-| `FSM_CF_ACCESS_ADMINS` | Comma separated emails to log in as admin, or `*` for everyone the Access policy lets through |
 
 * Docker: add them as `-e NAME=value` lines to the `docker run` command in `/opt/fsm-data/fsm-start.sh`, or under `environment:` in `docker-compose.yml`. Running the setup wizard again rewrites those files. For a complete stack, see [below](#docker-compose-stack-with-cloudflared).
-* Linux and Windows without Docker: set them in the environment `start.sh` or `start.bat` runs in, or use `cf_access_team_domain`, `cf_access_aud` and `cf_access_admins` in `conf.json`.
+* Linux and Windows without Docker: set them in the environment `start.sh` or `start.bat` runs in, or use `cf_access_team_domain` and `cf_access_aud` in `conf.json`.
 
-FSM checks the signature, issuer, audience and expiry of the token on every request, so it needs outbound HTTPS to your team domain. Everyone else, and requests that do not come through Access, still get the login form. Logging out also ends the Access session. Access admins have no FSM password and are not listed under Users.
+Register the emails under Users in FSM: the pencil next to the email changes it, and new users get one when they are created. Upper and lower case do not matter, and an email can only belong to one user.
+
+* **First time:** as long as no user has an email, the login form still works behind Access. Log in as `admin`, set your own email, and you are logged in through Access from then on.
+* **No match:** someone who has passed Access but has no user with that email gets an "Access denied" page, and cannot use the login form either. An existing login from the form stays valid until it ends.
+* **Without Access:** requests that do not come through Access, for example on the local network, still get the login form.
+* **Locked out:** remove the two variables and restart FSM to get the login form back.
+
+FSM checks the signature, issuer, audience and expiry of the token on every request, so it needs outbound HTTPS to your team domain. Logging out also ends the Access session. Every FSM user has full access.
 
 ### Docker Compose stack with cloudflared
 
 FSM and `cloudflared` run in the same stack. The web UI is only reachable through the tunnel, so it has no published port. The game itself uses UDP, which the tunnel does not carry: players connect directly to your public IP, so forward the UDP ports in your router.
 
 1. In Cloudflare, create a tunnel (Networking > Tunnels) and copy the token from the install command it shows. Under the tunnel's routes, add a published application with your hostname and the service URL `http://fsm:80`.
-2. Create an Access application (self-hosted) for the same hostname, with a policy that lets your admins in. Copy its AUD tag.
+2. Create an Access application (self-hosted) for the same hostname, with a policy that lists the emails to let in. Copy its AUD tag.
 3. In a new folder, create the file that otherwise comes from the setup wizard. FSM does not start without it:
 
    ```bash
@@ -107,7 +113,6 @@ FSM and `cloudflared` run in the same stack. The web UI is only reachable throug
    FSM_SERVER_IP=<public IP or hostname players connect to>
    FSM_CF_ACCESS_TEAM_DOMAIN=myteam.cloudflareaccess.com
    FSM_CF_ACCESS_AUD=<AUD tag>
-   FSM_CF_ACCESS_ADMINS=you@example.com,friend@example.com
    ```
 
 5. Create `docker-compose.yml`:
@@ -115,13 +120,12 @@ FSM and `cloudflared` run in the same stack. The web UI is only reachable throug
    ```yaml
    services:
      fsm:
-       image: ghcr.io/sirkro/factorio-server-manager:6.8.0
+       image: ghcr.io/sirkro/factorio-server-manager:6.9.0
        restart: unless-stopped
        environment:
          FSM_SERVER_IP: ${FSM_SERVER_IP}
          FSM_CF_ACCESS_TEAM_DOMAIN: ${FSM_CF_ACCESS_TEAM_DOMAIN}
          FSM_CF_ACCESS_AUD: ${FSM_CF_ACCESS_AUD}
-         FSM_CF_ACCESS_ADMINS: ${FSM_CF_ACCESS_ADMINS}
        ports:
          - "34197-34206:34197-34206/udp"
        volumes:
@@ -138,7 +142,7 @@ FSM and `cloudflared` run in the same stack. The web UI is only reachable throug
          - fsm
    ```
 
-6. Start it with `docker compose up -d` and open the hostname. `docker compose logs fsm` should show `Cloudflare Access login enabled for ...`, and it also shows the initial password for the `admin` user.
+6. Start it with `docker compose up -d` and open the hostname. `docker compose logs fsm` should show `Cloudflare Access login enabled for ...`, and it also shows the initial password for the `admin` user. Log in with it and set your email under Users, see above.
 
 Back up both folders: `fsm-data` holds the users and save backups, `factorio-server` the servers with their saves and mods. Recreating the `fsm` container stops the running Factorio servers.
 

@@ -2,6 +2,10 @@
 
 ## ✅ Done
 
+### v6.9.0 (2026-12-22)
+- Change: Cloudflare Access login matches the email with an FSM user, access denied page without a match
+- Add: change the email of an existing user
+
 ### v6.8.0 (2026-12-22)
 - Add: login through Cloudflare Access for admins behind a cloudflared tunnel
 - Add: GitHub Actions job that publishes the Docker image to ghcr.io on version tags

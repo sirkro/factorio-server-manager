@@ -25,6 +25,10 @@ export default {
         const response = await client.post('/api/user/remove', JSON.stringify({username}));
         return response.data;
     },
+    changeEmail: async (username, email) => {
+        const response = await client.post('/api/user/email', {username, email});
+        return response.data;
+    },
     changePassword: async data => {
         const response = await client.post('/api/user/password', data).catch(err => window.flash(err.response.data, "red"));
         return response.data;

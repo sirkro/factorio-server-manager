@@ -715,7 +715,7 @@ func LogoutUser(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json;charset=UTF-8")
 
-	if cfAccess.adminEmail(r) != "" {
+	if currentIdentity(r).cfAccess {
 		// Without ending the Access session too, the next request would log in again.
 		if session, _ := sessionStore.Get(r, sessionCookieName); session != nil {
 			session.Options.MaxAge = -1
@@ -754,13 +754,7 @@ func GetCurrentLogin(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json;charset=UTF-8")
 
-	id := currentIdentity(r)
-	if id.cfAccess {
-		resp = User{Username: id.username, Email: id.username, Role: "admin"}
-		return
-	}
-
-	user, err := auth.getUser(id.username)
+	user, err := auth.getUser(currentIdentity(r).username)
 	if err != nil {
 		resp = fmt.Sprintf("Error getting user: %s", err)
 		log.Println(resp)
@@ -851,6 +845,37 @@ func RemoveUser(w http.ResponseWriter, r *http.Request) {
 	resp = fmt.Sprintf("User: %s successfully removed.", user.Username)
 }
 
+// ChangeEmail sets the email of a user. An empty email removes it.
+func ChangeEmail(w http.ResponseWriter, r *http.Request) {
+	var resp interface{}
+
+	defer func() {
+		WriteResponse(w, resp)
+	}()
+
+	w.Header().Set("Content-Type", "application/json;charset=UTF-8")
+
+	body, resp, err := ReadRequestBody(w, r)
+	if err != nil {
+		return
+	}
+
+	user, resp, err := UnmarshallUserJson(body, w)
+	if err != nil {
+		return
+	}
+
+	err = auth.changeEmail(user.Username, user.Email)
+	if err != nil {
+		resp = fmt.Sprintf("Error changing email of user {%s}: %s", user.Username, err)
+		log.Println(resp)
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+
+	resp = true
+}
+
 func ChangePassword(w http.ResponseWriter, r *http.Request) {
 	var resp interface{}
 
@@ -879,13 +904,7 @@ func ChangePassword(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// only allow to change its own password
-	id := currentIdentity(r)
-	if id.cfAccess {
-		resp = "You are logged in through Cloudflare Access, there is no password to change"
-		w.WriteHeader(http.StatusForbidden)
-		return
-	}
-	username := id.username
+	username := currentIdentity(r).username
 
 	// check if password for user is correct
 	err = auth.checkPassword(username, user.OldPassword)

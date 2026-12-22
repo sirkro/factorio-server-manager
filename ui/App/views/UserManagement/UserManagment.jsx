@@ -2,6 +2,7 @@ import Panel from "../../components/Panel";
 import React, {useCallback, useEffect, useState} from "react";
 import user from "../../../api/resources/user";
 import CreateUserForm from "./components/CreateUserForm";
+import EmailCell from "./components/EmailCell";
 import ChangePasswordForm from "./components/ChangePasswordForm"
 import {faTrashAlt} from "@fortawesome/free-solid-svg-icons";
 import {FontAwesomeIcon} from "@fortawesome/react-fontawesome";
@@ -46,7 +47,7 @@ const UserManagement = () => {
                             <tr className="py-1" key={user.username}>
                                 <td className="pr-4">{user.username}</td>
                                 <td className="pr-4">{user.role}</td>
-                                <td className="pr-4">{user.email || "—"}</td>
+                                <td className="pr-4"><EmailCell user={user} onSaved={updateList}/></td>
                                 <td>
                                     <FontAwesomeIcon className="text-red cursor-pointer hover:text-red-light mr-2" onClick={() => deleteUser(user.username)} icon={faTrashAlt}/>
                                 </td>

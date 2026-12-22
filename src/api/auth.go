@@ -166,6 +166,65 @@ func (a *Auth) getUser(username string) (User, error) {
 	return user, nil
 }
 
+func normalizeEmail(email string) string {
+	return strings.ToLower(strings.TrimSpace(email))
+}
+
+// usernameByEmail returns "" when no user has the email.
+func (a *Auth) usernameByEmail(email string) (string, error) {
+	email = normalizeEmail(email)
+	if email == "" {
+		return "", nil
+	}
+	var users []User
+	result := a.db.Where("LOWER(TRIM(email)) = ?", email).Order("id").Limit(1).Find(&users)
+	if result.Error != nil {
+		log.Printf("Error reading user from database: %s", result.Error)
+		return "", result.Error
+	}
+	if len(users) == 0 {
+		return "", nil
+	}
+	return users[0].Username, nil
+}
+
+func (a *Auth) hasAnyEmail() (bool, error) {
+	var count int64
+	result := a.db.Model(&User{}).Where("TRIM(email) <> ''").Count(&count)
+	if result.Error != nil {
+		log.Printf("Error counting users with email: %s", result.Error)
+		return false, result.Error
+	}
+	return count > 0, nil
+}
+
+// checkEmailFree makes sure an email belongs to one user only.
+func (a *Auth) checkEmailFree(email, username string) error {
+	owner, err := a.usernameByEmail(email)
+	if err != nil {
+		return err
+	}
+	if owner != "" && owner != username {
+		return fmt.Errorf("email is already used by user %s", owner)
+	}
+	return nil
+}
+
+func (a *Auth) changeEmail(username, email string) error {
+	if err := a.checkEmailFree(email, username); err != nil {
+		return err
+	}
+	result := a.db.Model(&User{}).Where(&User{Username: username}).Update("email", normalizeEmail(email))
+	if result.Error != nil {
+		log.Printf("Error updating email in database: %s", result.Error)
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return fmt.Errorf("user %s does not exist", username)
+	}
+	return nil
+}
+
 func (a *Auth) listUsers() ([]User, error) {
 	var users []User
 	result := a.db.Find(&users)
@@ -177,6 +236,11 @@ func (a *Auth) listUsers() ([]User, error) {
 }
 
 func (a *Auth) addUser(user User) error {
+	if err := a.checkEmailFree(user.Email, user.Username); err != nil {
+		return err
+	}
+	user.Email = normalizeEmail(user.Email)
+
 	// encrypt password
 	pwHash, err := bcrypt.GenerateFromPassword([]byte(user.Password), bcrypt.DefaultCost)
 	if err != nil {
@@ -233,9 +297,14 @@ func (a *Auth) changePassword(username, password string) error {
 }
 
 // middleware function, that will be called for every request, that has to be authorized
-// A session cookie from the login form wins over Cloudflare Access.
 func AuthMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// logged in by CfAccessMiddleware
+		if currentIdentity(r).username != "" {
+			next.ServeHTTP(w, r)
+			return
+		}
+
 		session, sessionErr := sessionStore.Get(r, sessionCookieName)
 		if sessionErr != nil && session != nil {
 			session.Options.MaxAge = -1
@@ -259,11 +328,6 @@ func AuthMiddleware(next http.Handler) http.Handler {
 				next.ServeHTTP(w, withIdentity(r, identity{username: username}))
 				return
 			}
-		}
-
-		if email := cfAccess.adminEmail(r); email != "" {
-			next.ServeHTTP(w, withIdentity(r, identity{username: email, cfAccess: true}))
-			return
 		}
 
 		if sessionErr != nil {
