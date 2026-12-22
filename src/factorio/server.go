@@ -57,6 +57,8 @@ func (server *Server) SetRunning(newState bool) {
 	if server.Running != newState {
 		log.Println("new state, will also send to correct room")
 		server.Running = newState
+		// a start picks up all saved changes, and a stopped server has nothing to restart
+		server.PendingRestart = false
 		response, _ := json.Marshal(server)
 		websocket.WebsocketHub.GetRoom("server_status").Send(string(response))
 		websocket.WebsocketHub.GetRoom("servers").Send(string(response))

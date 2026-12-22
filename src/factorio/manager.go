@@ -53,7 +53,6 @@ type ServerRecord struct {
 	RconPass       string        `json:"rcon_pass"`
 	Autostart      bool          `json:"autostart"`
 	LastSave       string        `json:"last_save"`
-	PendingRestart bool          `json:"pending_restart"`
 	Paths          InstancePaths `json:"paths"`
 }
 
@@ -475,7 +474,6 @@ func (m *ServerManager) UpdateServer(server *Server) error {
 			m.catalog.Servers[i].RconPass = server.RconPass
 			m.catalog.Servers[i].Autostart = server.Autostart
 			m.catalog.Servers[i].LastSave = server.Savefile
-			m.catalog.Servers[i].PendingRestart = server.PendingRestart
 			m.catalog.Servers[i].Version = server.VersionLabel
 			m.catalog.Servers[i].VersionChannel = server.VersionChannel
 			m.catalog.Servers[i].Paths = server.Paths
@@ -573,7 +571,6 @@ func serverFromRecord(record ServerRecord) *Server {
 		RconPort:       record.RconPort,
 		RconPass:       record.RconPass,
 		Autostart:      record.Autostart,
-		PendingRestart: record.PendingRestart,
 		Paths:          record.Paths,
 		Settings:       make(map[string]interface{}),
 	}
