@@ -1,0 +1,63 @@
+# Builds the Docker image and publishes it to ghcr.io/<owner>/<repo> for version
+# tags (v6.8.0 -> 6.8.0 and latest). Pull requests only build it.
+name: Docker image
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  pull_request:
+    paths:
+      - '.github/workflows/docker-image.yml'
+      - 'docker/Dockerfile-local'
+      - 'docker/entrypoint.sh'
+      - 'Makefile'
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+          cache-dependency-path: src/go.sum
+
+      # The archive holds the binary, app/ and conf.json that Dockerfile-local copies.
+      - name: Build
+        env:
+          VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'dev' }}
+        run: |
+          make build VERSION="$VERSION"
+          unzip -q build/factorio-server-manager-linux.zip -d image
+          cp docker/entrypoint.sh image/factorio-server-manager/
+
+      - uses: docker/setup-buildx-action@v4
+      - id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=ref,event=pr
+      - name: Log in to ghcr.io
+        if: github.event_name == 'push'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: image/factorio-server-manager
+          file: docker/Dockerfile-local
+          push: ${{ github.event_name == 'push' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}

@@ -2,8 +2,9 @@
 
 ## ✅ Done
 
-### Unreleased
+### v6.8.0 (2026-12-22)
 - Add: login through Cloudflare Access for admins behind a cloudflared tunnel
+- Add: GitHub Actions job that publishes the Docker image to ghcr.io on version tags
 
 ### v6.7.1 (2026-10-28) - Native Linux
 - Add: install.sh - one-line install/update from the latest release, keeps data and config
