@@ -4,7 +4,7 @@ import { useTranslation, Trans } from "react-i18next";
 import client from "../../api/client";
 import serverResource from "../../api/resources/server";
 
-const REPO = "https://github.com/joey00797-cell/factorio-server-manager";
+const REPO = "https://github.com/sirkro/factorio-server-manager";
 const QUICK = ["qs1", "qs2", "qs3", "qs4", "qs5", "qs6", "qs7"];
 const HOWTO = ["howto1", "howto2", "howto3", "howto4", "howto5", "howto6", "howto7"];
 const PARTS = ["saves", "mods", "config", "logs"];
@@ -65,7 +65,7 @@ const Help = () => {
                     <p className="mb-2">{t("help.fsm_content")}</p>
 
                     <h2 className="text-dirty-white">{t("help.bugs_help")}</h2>
-                    <p className="mb-4"><Trans i18nKey="help.bugs_help_content" components={[<a key="repo" className="text-blue hover:text-blue-light" target="_blank" rel="noreferrer" href={REPO + "/issues"}>x</a>]}/></p>
+                    <p className="mb-4"><Trans i18nKey="help.bugs_help_content" components={[<a key="repo" className="text-blue hover:text-blue-light" target="_blank" rel="noreferrer" href={REPO}>x</a>]}/></p>
 
                     <h1 className="mb-1 text-xl text-dirty-white">{t("help.quickstart")}</h1>
                     <p className="mb-2">{t("help.quickstart_intro")}</p>

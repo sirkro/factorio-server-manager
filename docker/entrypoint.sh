@@ -2,7 +2,7 @@
 SETUP_CONF="/opt/fsm-data/setup.conf"
 LOG_FILE="/tmp/fsm-boot.log"
 CREDS_FILE="/opt/fsm-data/admin-credentials.txt"
-IMAGE="${FSM_IMAGE:-ghcr.io/joey00797-cell/fsm:latest}"
+IMAGE="${FSM_IMAGE:-ghcr.io/sirkro/factorio-server-manager:latest}"
 
 run_setup() {
     echo "=== FSM Setup ==="
@@ -296,7 +296,7 @@ if [ ! -f "$SETUP_CONF" ]; then
         echo ""
         echo "    docker run -it --rm --network host \\"
         echo "      -v /opt/fsm-data:/opt/fsm-data \\"
-        echo "      ghcr.io/joey00797-cell/fsm:latest"
+        echo "      ${IMAGE}"
         echo ""
         echo "  Then start FSM normally."
         echo "========================================"
