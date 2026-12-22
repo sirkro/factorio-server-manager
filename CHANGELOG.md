@@ -2,6 +2,10 @@
 
 Changes of this fork. History of the original project: [CHANGELOG-upstream.md](CHANGELOG-upstream.md). Detailed items: [ROADMAP.md](ROADMAP.md).
 
+## [6.9.3] - 2026-12-22
+### Fixed
+- "Restart pending" stayed on a server after it was restarted, and also after FSM itself was restarted
+
 ## [6.9.2] - 2026-12-22
 ### Changed
 - Docker: the setup wizard, the update check and the update steps use this fork (`ghcr.io/sirkro/factorio-server-manager`) instead of `joey00797-cell`. Installs without Docker still get their updates from upstream
