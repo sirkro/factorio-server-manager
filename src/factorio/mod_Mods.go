@@ -118,6 +118,10 @@ func (mods *Mods) DeleteMod(modName string) error {
 func (mods *Mods) createMod(modName string, fileName string, fileRc io.Reader) error {
 	var err error
 
+	if err = ValidateFileName(fileName); err != nil {
+		return err
+	}
+
 	//check if mod already exists and delete it
 	if mods.ModSimpleList.CheckModExists(modName) {
 		err = mods.ModInfoList.deleteMod(modName)
@@ -169,9 +173,14 @@ func (mods *Mods) DownloadModWithProgress(url string, filename string, modId str
 		log.Printf("error: credentials are invalid")
 		return errors.New("error: credentials are invalid")
 	}
-	completeUrl := "https://mods.factorio.com" + url + "?username=" + credentials.Username + "&token=" + credentials.Userkey
+	completeUrl, err := credentials.DownloadURL(url)
+	if err != nil {
+		log.Printf("error on downloading mod: %s", err)
+		return err
+	}
 	response, err := http.Get(completeUrl)
 	if err != nil {
+		err = withoutURL(err)
 		log.Printf("error on downloading mod: %s", err)
 		return err
 	}

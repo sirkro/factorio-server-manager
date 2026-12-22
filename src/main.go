@@ -4,6 +4,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"time"
 
 	"github.com/OpenFactorioServerManager/factorio-server-manager/api"
 	"github.com/OpenFactorioServerManager/factorio-server-manager/bootstrap"
@@ -57,6 +58,12 @@ func main() {
 	}
 	log.Printf("FSM starting on: %s:%s", displayIP, displayPort)
 	printReadyBanner(config.ServerIP, config.ServerPort, config.FsmDataDir, manager.ListServers())
-	log.Fatal(http.ListenAndServe("0.0.0.0:"+config.ServerPort, router))
-
+	// No limit for the whole request, since uploads of saves can take long.
+	server := &http.Server{
+		Addr:              "0.0.0.0:" + config.ServerPort,
+		Handler:           router,
+		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       2 * time.Minute,
+	}
+	log.Fatal(server.ListenAndServe())
 }

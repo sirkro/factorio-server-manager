@@ -67,7 +67,7 @@ const mods = {
             return response.data;
         },
         logout: async () => {
-            const response = await client.get('/api/mods/portal/logout');
+            const response = await client.post('/api/mods/portal/logout');
             return response.data
         },
         installMultiple: async (mods, serverId) => {

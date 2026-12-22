@@ -258,10 +258,11 @@ func getModRelease(modName string, version string) (portalModRelease, error) {
 			// HEAD запрос для получения размера файла
 			var creds Credentials
 			if _, err := creds.Load(); err == nil && creds.Username != "" {
-				headURL := fmt.Sprintf("https://mods.factorio.com%s?username=%s&token=%s", release.DownloadURL, creds.Username, creds.Userkey)
-				if headResp, err := http.Head(headURL); err == nil {
-					release.FileSize = headResp.ContentLength
-					headResp.Body.Close()
+				if headURL, err := creds.DownloadURL(release.DownloadURL); err == nil {
+					if headResp, err := http.Head(headURL); err == nil {
+						release.FileSize = headResp.ContentLength
+						headResp.Body.Close()
+					}
 				}
 			}
 			return release, nil

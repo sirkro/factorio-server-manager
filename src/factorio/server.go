@@ -338,6 +338,10 @@ func serverWebsocketControl(controls websocket.WsControls) {
 		if server.GetRunning() {
 			log.Printf("Received command: %v", command)
 
+			if server.Rcon == nil {
+				log.Printf("Cannot send command: RCON is not connected")
+				return
+			}
 			reqId, err := server.Rcon.Write(command)
 			if err != nil {
 				log.Printf("Error sending rcon command: %s", err)

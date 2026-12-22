@@ -36,7 +36,7 @@ docker run -it --rm --network host \
 bash /opt/fsm-data/fsm-start.sh
 ```
 
-The URL and the initial admin password are printed on start. Change the password after the first login.
+The URL is printed on start. The initial password for `admin` is in `/opt/fsm-data/admin-credentials.txt`. Change it after the first login, which also removes the file.
 
 ![Linux banner](screenshots/05-linux-banner.png)
 
@@ -91,7 +91,7 @@ FSM checks the signature, issuer, audience and expiry of the token on every requ
 FSM and `cloudflared` run in the same stack. The web UI is only reachable through the tunnel, so it has no published port. The game itself uses UDP, which the tunnel does not carry: players connect directly to your public IP, so forward the UDP ports in your router.
 
 1. In Cloudflare, create a tunnel (Networking > Tunnels) and copy the token from the install command it shows. Under the tunnel's routes, add a published application with your hostname and the service URL `http://fsm:80`.
-2. Create an Access application (self-hosted) for the same hostname, with a policy that lists the emails to let in. Copy its AUD tag.
+2. Create an Access application (self-hosted) for the same hostname, with a policy that lists the emails to let in. Copy its AUD tag. In the cookie settings of the application, set SameSite to `Lax` and turn on HTTP Only.
 3. In a new folder, create the file that otherwise comes from the setup wizard. FSM does not start without it:
 
    ```bash
@@ -120,7 +120,7 @@ FSM and `cloudflared` run in the same stack. The web UI is only reachable throug
    ```yaml
    services:
      fsm:
-       image: ghcr.io/sirkro/factorio-server-manager:6.9.0
+       image: ghcr.io/sirkro/factorio-server-manager:6.9.1
        restart: unless-stopped
        environment:
          FSM_SERVER_IP: ${FSM_SERVER_IP}
@@ -142,7 +142,7 @@ FSM and `cloudflared` run in the same stack. The web UI is only reachable throug
          - fsm
    ```
 
-6. Start it with `docker compose up -d` and open the hostname. `docker compose logs fsm` should show `Cloudflare Access login enabled for ...`, and it also shows the initial password for the `admin` user. Log in with it and set your email under Users, see above.
+6. Start it with `docker compose up -d` and open the hostname. `docker compose logs fsm` should show `Cloudflare Access login enabled for ...`, The initial password for the `admin` user is in `fsm-data/admin-credentials.txt`, not in the log. Log in with it and set your email under Users, see above.
 
 Back up both folders: `fsm-data` holds the users and save backups, `factorio-server` the servers with their saves and mods. Recreating the `fsm` container stops the running Factorio servers.
 

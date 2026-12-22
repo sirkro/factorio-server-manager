@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"github.com/glebarez/sqlite"
 	"github.com/syndtr/goleveldb/leveldb"
 	"golang.org/x/crypto/bcrypt"
@@ -10,6 +11,7 @@ import (
 	"log"
 	"math/rand"
 	"os"
+	"path/filepath"
 )
 
 type User struct {
@@ -92,9 +94,12 @@ func MigrateLevelDBToSqlite(oldDBFile, newDBFile string) {
 
 			datum.Hash = base64.StdEncoding.EncodeToString(bcryptPassword)
 
-			log.Println(`Migrated user in database. It still had default password "factorio" set. New credentials:`)
-			log.Printf("Username: %s", datum.Username)
-			log.Printf("Password: %s", newPassword)
+			credentialsFile := filepath.Join(filepath.Dir(newDBFile), "migrated-credentials.txt")
+			if err := appendCredentials(credentialsFile, datum.Username, newPassword); err != nil {
+				log.Printf("Error saving new password: %s", err)
+				panic(err)
+			}
+			log.Printf(`Migrated user %s in database. It still had default password "factorio" set. The new one is in %s`, datum.Username, credentialsFile)
 		}
 
 		user := &User{
@@ -116,6 +121,16 @@ func MigrateLevelDBToSqlite(oldDBFile, newDBFile string) {
 		log.Printf("Error removing leveldb: %s", err)
 		panic(err)
 	}
+}
+
+func appendCredentials(file, username, password string) error {
+	f, err := os.OpenFile(file, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0600)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	_, err = fmt.Fprintf(f, "%s: %s\n", username, password)
+	return err
 }
 
 var randLetters = []rune("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ")

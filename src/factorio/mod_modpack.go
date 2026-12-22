@@ -116,6 +116,9 @@ func (modPackMap *ModPackMap) ListInstalledModPacks() []ModPackResult {
 
 func (modPackMap *ModPackMap) CreateModPack(modPackName string) error {
 	var err error
+	if err = ValidateFileName(modPackName); err != nil {
+		return err
+	}
 	modPackFolder := filepath.Join(modPackDir(), modPackName)
 	modsDirectory := modsDir()
 
@@ -185,6 +188,9 @@ func (modPackMap *ModPackMap) CreateModPack(modPackName string) error {
 
 func (modPackMap *ModPackMap) CreateEmptyModPack(packName string) error {
 	var err error
+	if err = ValidateFileName(packName); err != nil {
+		return err
+	}
 	config := bootstrap.GetConfig()
 	modPackFolder := filepath.Join(config.FactorioModPackDir, packName)
 
