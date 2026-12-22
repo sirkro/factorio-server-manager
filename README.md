@@ -27,7 +27,7 @@ Fork of [OpenFactorioServerManager/factorio-server-manager](https://github.com/O
 ```bash
 docker run -it --rm --network host \
   -v /opt/fsm-data:/opt/fsm-data \
-  ghcr.io/joey00797-cell/fsm:latest
+  ghcr.io/sirkro/factorio-server-manager:latest
 ```
 
 `--network host` lets the wizard detect your IP and gateway. It asks about macvlan first (own LAN IP for the container, host IP + 1), then ports, and writes a start script:
@@ -42,6 +42,8 @@ The URL is printed on start. The initial password for `admin` is in `/opt/fsm-da
 
 ## Quick start: Linux without Docker
 
+> The archives without Docker come from the upstream project [joey00797-cell/factorio-server-manager](https://github.com/joey00797-cell/factorio-server-manager). They do not have the Cloudflare Access login and security fixes of this fork.
+
 One line installs the latest release (and updates it later: run it again and it offers the update):
 
 ```bash
@@ -54,6 +56,8 @@ To read the script first: `curl -fsSL <url> -o install.sh && less install.sh && 
 The installer needs `curl` and `unzip` (or `python3`). It installs into `/opt/fsm` for root and `~/fsm` otherwise (change with `FSM_DIR=/path`). `start.sh` checks `xz`, `tar` and CA certificates, asks for the web port and display IP on the first launch, and keeps everything (database, backups, servers) next to the script. Updates replace only the binary, `app/` and `start.sh`.
 
 ## Quick start: Windows without Docker
+
+> The archives without Docker come from the upstream project [joey00797-cell/factorio-server-manager](https://github.com/joey00797-cell/factorio-server-manager). They do not have the Cloudflare Access login and security fixes of this fork.
 
 1. Download `fsm-windows-*.zip` from [Releases](https://github.com/joey00797-cell/factorio-server-manager/releases) and extract it to a folder you own.
 2. Run `start.bat`. On the first launch it prepares Factorio and asks for the web port and display IP.
@@ -120,7 +124,7 @@ FSM and `cloudflared` run in the same stack. The web UI is only reachable throug
    ```yaml
    services:
      fsm:
-       image: ghcr.io/sirkro/factorio-server-manager:6.9.1
+       image: ghcr.io/sirkro/factorio-server-manager:6.9.2
        restart: unless-stopped
        environment:
          FSM_SERVER_IP: ${FSM_SERVER_IP}

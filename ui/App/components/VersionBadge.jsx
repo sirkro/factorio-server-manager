@@ -4,7 +4,8 @@ import Modal from "./Modal";
 import Button from "./Button";
 import appResource from "../../api/resources/app";
 
-const DOCKER_CMD = "docker pull ghcr.io/joey00797-cell/fsm:latest";
+const DOCKER_CMD = "docker pull ghcr.io/sirkro/factorio-server-manager:latest";
+// This fork publishes only the Docker image. Native installs are updated from upstream.
 const LINUX_CMD = "curl -fsSLO https://raw.githubusercontent.com/joey00797-cell/factorio-server-manager/master/install.sh && FSM_DIR=$PWD bash install.sh";
 
 const renderNotes = (text) => text.split("\n").map((raw, i) => {

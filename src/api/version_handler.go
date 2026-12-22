@@ -16,7 +16,20 @@ import (
 // AppVersion is the build version, set from main ("dev" for local builds).
 var AppVersion = "dev"
 
-const latestReleaseAPI = "https://api.github.com/repos/joey00797-cell/factorio-server-manager/releases/latest"
+// This fork publishes only the Docker image. The archives for installs without
+// Docker come from the upstream project.
+const (
+	dockerReleaseRepo = "sirkro/factorio-server-manager"
+	nativeReleaseRepo = "joey00797-cell/factorio-server-manager"
+)
+
+func latestReleaseAPI(mode string) string {
+	repo := nativeReleaseRepo
+	if mode == "docker" {
+		repo = dockerReleaseRepo
+	}
+	return "https://api.github.com/repos/" + repo + "/releases/latest"
+}
 
 // VersionInfo describes the running build and the newest published release.
 type VersionInfo struct {
@@ -81,8 +94,8 @@ func isNewerVersion(latest, current string) bool {
 	return false
 }
 
-func fetchLatestRelease() (tag, url, body string, err error) {
-	req, err := http.NewRequest("GET", latestReleaseAPI, nil)
+func fetchLatestRelease(mode string) (tag, url, body string, err error) {
+	req, err := http.NewRequest("GET", latestReleaseAPI(mode), nil)
 	if err != nil {
 		return "", "", "", err
 	}
@@ -123,7 +136,7 @@ func currentVersionInfo() VersionInfo {
 		return *versionCache
 	}
 
-	tag, url, body, err := fetchLatestRelease()
+	tag, url, body, err := fetchLatestRelease(info.Mode)
 	if err != nil {
 		log.Printf("update check failed: %v", err)
 		versionCache = &info
