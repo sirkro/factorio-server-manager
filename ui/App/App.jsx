@@ -28,6 +28,11 @@ const App = () => {
 
     const handleLogout = useCallback(async () => {
         const loggedOut = await user.logout();
+        if (loggedOut?.redirect) {
+            // logged in through Cloudflare Access: end that session as well
+            window.location.assign(loggedOut.redirect);
+            return;
+        }
         if (loggedOut) {
             setIsAuthenticated(false);
         }
