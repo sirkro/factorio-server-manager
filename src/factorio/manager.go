@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/OpenFactorioServerManager/factorio-server-manager/bootstrap"
@@ -72,6 +73,7 @@ type ServerManager struct {
 	installMu   sync.Mutex
 	catalog     ServerCatalog
 	servers     map[string]*Server
+	lastList    atomic.Value // []*Server, for ServerCounts
 }
 
 var serverManager *ServerManager
@@ -313,7 +315,30 @@ func (m *ServerManager) rebuildServers() error {
 func (m *ServerManager) ListServers() []*Server {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
+	return m.listServersLocked()
+}
 
+// ServerCounts returns how many servers are running and how many there are. It
+// never waits: creating a server holds the lock while Factorio is downloaded,
+// and until that is done the new server is not counted.
+func (m *ServerManager) ServerCounts() (running, total int) {
+	var servers []*Server
+	if m.mu.TryRLock() {
+		servers = m.listServersLocked()
+		m.mu.RUnlock()
+	} else {
+		servers, _ = m.lastList.Load().([]*Server)
+	}
+	for _, server := range servers {
+		if server.GetRunning() {
+			running++
+		}
+	}
+	return running, len(servers)
+}
+
+// listServersLocked requires the caller to hold m.mu.
+func (m *ServerManager) listServersLocked() []*Server {
 	ids := make([]string, 0, len(m.servers))
 	for id := range m.servers {
 		ids = append(ids, id)
@@ -331,6 +356,7 @@ func (m *ServerManager) ListServers() []*Server {
 	for _, id := range ids {
 		result = append(result, m.servers[id])
 	}
+	m.lastList.Store(result)
 	return result
 }
 
