@@ -65,6 +65,21 @@ Preparing Factorio needs the game: the Steam client, a client zip next to `start
 
 Run the wizard with your folder mounted (`-v C:\fsm-data:/opt/fsm-data`, without `--network host`), then `docker compose up -d` in that folder. macvlan does not work on Docker Desktop.
 
+## Login through Cloudflare Access
+
+If FSM runs behind a `cloudflared` tunnel with a Cloudflare Access application in front, admins who have passed Access are logged in without the FSM login form. Set these environment variables for the FSM process:
+
+| Variable | Value |
+|---|---|
+| `FSM_CF_ACCESS_TEAM_DOMAIN` | Your team domain, e.g. `myteam.cloudflareaccess.com` |
+| `FSM_CF_ACCESS_AUD` | The Application Audience (AUD) tag of the Access application (Zero Trust > Access controls > Applications > your app) |
+| `FSM_CF_ACCESS_ADMINS` | Comma separated emails to log in as admin, or `*` for everyone the Access policy lets through |
+
+* Docker: add them as `-e NAME=value` lines to the `docker run` command in `/opt/fsm-data/fsm-start.sh`, or under `environment:` in `docker-compose.yml`. Running the setup wizard again rewrites those files.
+* Linux and Windows without Docker: set them in the environment `start.sh` or `start.bat` runs in, or use `cf_access_team_domain`, `cf_access_aud` and `cf_access_admins` in `conf.json`.
+
+FSM checks the signature, issuer, audience and expiry of the token on every request, so it needs outbound HTTPS to your team domain. Everyone else, and requests that do not come through Access, still get the login form. Logging out also ends the Access session. Access admins have no FSM password and are not listed under Users.
+
 ## Building from source
 See [DEVELOPMENT.md](DEVELOPMENT.md).
 

@@ -51,6 +51,8 @@ func SetupAuth() {
 		Secure: config.Secure,
 	}
 
+	setupCfAccess(config)
+
 	auth.db, err = gorm.Open(sqlite.Open(config.SQLiteDatabaseFile), &gorm.Config{Logger: newDBLogger()})
 	if err != nil {
 		log.Printf("Error opening sqlite or gorm database: %s", err)
@@ -231,23 +233,45 @@ func (a *Auth) changePassword(username, password string) error {
 }
 
 // middleware function, that will be called for every request, that has to be authorized
+// A session cookie from the login form wins over Cloudflare Access.
 func AuthMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		session, err := sessionStore.Get(r, sessionCookieName)
-		if err != nil {
-			if session != nil {
-				session.Options.MaxAge = -1
-				err2 := session.Save(r, w)
-				if err2 != nil {
-					log.Printf("Error deleting cookie: %s", err2)
-				}
+		session, sessionErr := sessionStore.Get(r, sessionCookieName)
+		if sessionErr != nil && session != nil {
+			session.Options.MaxAge = -1
+			err := session.Save(r, w)
+			if err != nil {
+				log.Printf("Error deleting cookie: %s", err)
 			}
-			http.Error(w, err.Error(), http.StatusUnauthorized)
+		}
+
+		var username string
+		if sessionErr == nil {
+			username, _ = session.Values["username"].(string)
+		}
+		if username != "" {
+			hasUser, err := auth.hasUser(username)
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			if hasUser {
+				next.ServeHTTP(w, withIdentity(r, identity{username: username}))
+				return
+			}
+		}
+
+		if email := cfAccess.adminEmail(r); email != "" {
+			next.ServeHTTP(w, withIdentity(r, identity{username: email, cfAccess: true}))
 			return
 		}
 
-		username, ok := session.Values["username"]
-		if !ok {
+		if sessionErr != nil {
+			http.Error(w, sessionErr.Error(), http.StatusUnauthorized)
+			return
+		}
+
+		if username == "" {
 			if r.Method == "GET" && !strings.HasPrefix(r.RequestURI, "/api/") {
 				http.Redirect(w, r, "/login", http.StatusSeeOther)
 				return
@@ -256,18 +280,7 @@ func AuthMiddleware(next http.Handler) http.Handler {
 			return
 		}
 
-		hasUser, err := auth.hasUser(username.(string))
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
-
-		if hasUser {
-			next.ServeHTTP(w, r)
-		} else {
-			log.Printf("Unauthenticated request %s %s %s", r.Method, r.Host, r.RequestURI)
-			http.Redirect(w, r, "/login", http.StatusSeeOther)
-			return
-		}
+		log.Printf("Unauthenticated request %s %s %s", r.Method, r.Host, r.RequestURI)
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
 	})
 }

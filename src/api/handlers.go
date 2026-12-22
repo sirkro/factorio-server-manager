@@ -715,6 +715,19 @@ func LogoutUser(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json;charset=UTF-8")
 
+	if cfAccess.adminEmail(r) != "" {
+		// Without ending the Access session too, the next request would log in again.
+		if session, _ := sessionStore.Get(r, sessionCookieName); session != nil {
+			session.Options.MaxAge = -1
+			resp, err = SaveSession(w, r, session)
+			if err != nil {
+				return
+			}
+		}
+		resp = map[string]string{"redirect": cfAccessLogoutPath}
+		return
+	}
+
 	session, resp, err := ReadSessionStore(w, r, sessionCookieName)
 	if err != nil {
 		return
@@ -741,14 +754,13 @@ func GetCurrentLogin(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json;charset=UTF-8")
 
-	session, resp, err := ReadSessionStore(w, r, sessionCookieName)
-	if err != nil {
+	id := currentIdentity(r)
+	if id.cfAccess {
+		resp = User{Username: id.username, Email: id.username, Role: "admin"}
 		return
 	}
 
-	username := session.Values["username"].(string)
-
-	user, err := auth.getUser(username)
+	user, err := auth.getUser(id.username)
 	if err != nil {
 		resp = fmt.Sprintf("Error getting user: %s", err)
 		log.Println(resp)
@@ -867,13 +879,13 @@ func ChangePassword(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// only allow to change its own password
-	// get username from session cookie
-	session, resp, err := ReadSessionStore(w, r, sessionCookieName)
-	if err != nil {
+	id := currentIdentity(r)
+	if id.cfAccess {
+		resp = "You are logged in through Cloudflare Access, there is no password to change"
+		w.WriteHeader(http.StatusForbidden)
 		return
 	}
-
-	username := session.Values["username"].(string)
+	username := id.username
 
 	// check if password for user is correct
 	err = auth.checkPassword(username, user.OldPassword)

@@ -2,6 +2,10 @@
 
 Changes of this fork. History of the original project: [CHANGELOG-upstream.md](CHANGELOG-upstream.md). Detailed items: [ROADMAP.md](ROADMAP.md).
 
+## [Unreleased]
+### Added
+- Login through Cloudflare Access: admins behind a `cloudflared` tunnel skip the FSM login form (`FSM_CF_ACCESS_TEAM_DOMAIN`, `FSM_CF_ACCESS_AUD`, `FSM_CF_ACCESS_ADMINS`, see README)
+
 ## [6.7.4] - 2026-11-06
 ### Added
 - Version indicator in the header: installed version, "Update available" badge, release notes and update steps for Docker, Linux and Windows installs (`FSM_UPDATE_CHECK=false` turns the check off)

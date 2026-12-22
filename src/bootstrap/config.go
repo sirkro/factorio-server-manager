@@ -34,6 +34,9 @@ type Flags struct {
 	ModPackDir         string `long:"mod-pack-dir" default:"./mod_packs" description:"Directory to store mod packs." env:"FSM_MODPACK_DIR"`
 	LocalesDir         string `long:"locales-dir" default:"/opt/fsm-data/locales" description:"Directory to store custom locale files." env:"FSM_LOCALES_DIR"`
 	FsmDataDir         string `long:"fsm-data-dir" default:"/opt/fsm-data" description:"Directory for FSM persistent data (backups, db, logs)." env:"FSM_DATA_DIR"`
+	CfAccessTeamDomain string `long:"cf-access-team-domain" description:"Cloudflare Access team domain (ex. myteam.cloudflareaccess.com). Enables login through Cloudflare Access." env:"FSM_CF_ACCESS_TEAM_DOMAIN"`
+	CfAccessAud        string `long:"cf-access-aud" description:"Application Audience (AUD) tag of the Cloudflare Access application." env:"FSM_CF_ACCESS_AUD"`
+	CfAccessAdmins     string `long:"cf-access-admins" description:"Comma separated emails that are logged in as admin through Cloudflare Access, * for everyone the Access policy lets through." env:"FSM_CF_ACCESS_ADMINS"`
 }
 
 type Config struct {
@@ -73,6 +76,9 @@ type Config struct {
 	AutostartServer         bool   `json:"autostart_server,omitempty"`
 	ServersRoot             string `json:"servers_root,omitempty"`
 	GamePortRange           string `json:"game_port_range,omitempty"`
+	CfAccessTeamDomain      string `json:"cf_access_team_domain,omitempty"`
+	CfAccessAud             string `json:"cf_access_aud,omitempty"`
+	CfAccessAdmins          string `json:"cf_access_admins,omitempty"` // comma separated emails, `*` for everyone
 }
 
 // set Configs default values. JSON unmarshal will replace when it found something different
@@ -255,6 +261,9 @@ func (config *Config) mapFlags(flags Flags) {
 	config.FactorioRconPort = flags.FactorioRconPort
 	config.ServersRoot = flags.ServersRoot
 	config.GamePortRange = flags.GamePortRange
+	config.CfAccessTeamDomain = flags.CfAccessTeamDomain
+	config.CfAccessAud = flags.CfAccessAud
+	config.CfAccessAdmins = flags.CfAccessAdmins
 
 	config.MaxUploadSize = flags.FactorioMaxUpload * 100000
 	
