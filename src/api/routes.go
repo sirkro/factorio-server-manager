@@ -36,6 +36,7 @@ func ServerOffMiddleware(next http.Handler) http.Handler {
 
 func NewRouter() *mux.Router {
 	mainRouter := mux.NewRouter().StrictSlash(true)
+	mainRouter.Use(CfAccessMiddleware)
 
 	// create subrouter for authenticated calls
 	subRouter := mainRouter.NewRoute().Subrouter()
@@ -785,6 +786,12 @@ var apiRoutes = Routes{
 		"POST",
 		"/user/password",
 		ChangePassword,
+		false,
+	}, {
+		"ChangeEmail",
+		"POST",
+		"/user/email",
+		ChangeEmail,
 		false,
 	}, {
 		"GetServerSettings",

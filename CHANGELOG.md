@@ -2,6 +2,13 @@
 
 Changes of this fork. History of the original project: [CHANGELOG-upstream.md](CHANGELOG-upstream.md). Detailed items: [ROADMAP.md](ROADMAP.md).
 
+## [6.9.0] - 2026-12-22
+### Changed
+- Login through Cloudflare Access: the email from Access is matched with the email of an FSM user. Without a match an "Access denied" page is shown. `FSM_CF_ACCESS_ADMINS` from 6.8.0 is gone
+
+### Added
+- Users: the email of an existing user can be changed. An email can only belong to one user
+
 ## [6.8.0] - 2026-12-22
 ### Added
 - Login through Cloudflare Access: admins behind a `cloudflared` tunnel skip the FSM login form (`FSM_CF_ACCESS_TEAM_DOMAIN`, `FSM_CF_ACCESS_AUD`, `FSM_CF_ACCESS_ADMINS`, see README)

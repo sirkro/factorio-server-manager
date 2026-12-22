@@ -366,6 +366,7 @@
     "users": {
         "title": "Пользователи",
         "user_list": "Список пользователей",
+        "edit_email": "Изменить email",
         "change_password": {
             "title": "Изменить пароль",
             "update_successful": "Пароль изменён",

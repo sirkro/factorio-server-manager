@@ -32,7 +32,7 @@ type accessFixture struct {
 
 // newAccessFixture serves signing keys like Cloudflare does and points the
 // auth globals at them and at an empty user database.
-func newAccessFixture(t *testing.T, admins string) *accessFixture {
+func newAccessFixture(t *testing.T) *accessFixture {
 	f := &accessFixture{}
 	var err error
 	f.key, err = rsa.GenerateKey(rand.Reader, 2048)
@@ -53,7 +53,7 @@ func newAccessFixture(t *testing.T, admins string) *accessFixture {
 	}))
 
 	oldAccess, oldStore, oldDB := cfAccess, sessionStore, auth.db
-	cfAccess, err = newCfAccessVerifier(f.server.URL, testAud, admins)
+	cfAccess, err = newCfAccessVerifier(f.server.URL, testAud)
 	require.NoError(t, err)
 	cfAccess.client = f.server.Client()
 	sessionStore = sessions.NewCookieStore([]byte("0123456789abcdef0123456789abcdef"))
@@ -102,17 +102,26 @@ func (f *accessFixture) do(method, path, token, body string, cookies ...*http.Co
 	return w
 }
 
-func TestCfAccessLogsAdminIn(t *testing.T) {
-	f := newAccessFixture(t, "other@example.com, admin@example.com")
+func (f *accessFixture) signEmail(t *testing.T, email string) string {
+	c := f.claims()
+	c["email"] = email
+	return f.sign(t, c)
+}
+
+func addTestUser(t *testing.T, username, email string) {
+	require.NoError(t, auth.addUser(User{Username: username, Password: "secret", Role: "admin", Email: email}))
+}
+
+func TestCfAccessLogsMatchingUserIn(t *testing.T) {
+	f := newAccessFixture(t)
+	addTestUser(t, "other", "other@example.com")
+	addTestUser(t, "boss", " admin@EXAMPLE.com ")
 	token := f.sign(t, f.claims())
 
 	for i := 0; i < 2; i++ {
 		w := f.do("GET", "/api/user/status", token, "")
 		require.Equal(t, http.StatusOK, w.Code)
-		var user User
-		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &user))
-		assert.Equal(t, "admin@example.com", user.Username)
-		assert.Equal(t, "admin", user.Role)
+		assert.Contains(t, w.Body.String(), `"username":"boss"`)
 	}
 	assert.Equal(t, 1, f.fetches, "keys are cached")
 
@@ -120,12 +129,71 @@ func TestCfAccessLogsAdminIn(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code)
 	assert.JSONEq(t, `{"redirect":"/cdn-cgi/access/logout"}`, w.Body.String())
 
-	w = f.do("POST", "/api/user/password", token, `{"old_password":"a","new_password":"b","new_password_confirmation":"b"}`)
-	assert.Equal(t, http.StatusForbidden, w.Code)
+	// the match ends with the user
+	require.NoError(t, auth.deleteUser("boss"))
+	assert.Equal(t, http.StatusForbidden, f.do("GET", "/api/user/status", token, "").Code)
+}
+
+func TestCfAccessDeniesUnknownEmail(t *testing.T) {
+	f := newAccessFixture(t)
+	addTestUser(t, "boss", "admin@example.com")
+	noEmail := f.claims()
+	delete(noEmail, "email")
+
+	for name, token := range map[string]string{
+		"unknown email": f.signEmail(t, "<b>player@example.com"),
+		"service token": f.sign(t, noEmail),
+	} {
+		t.Run(name, func(t *testing.T) {
+			for _, path := range []string{"/", "/login", "/saves", "/ws"} {
+				w := f.do("GET", path, token, "")
+				assert.Equal(t, http.StatusForbidden, w.Code, path)
+				assert.Contains(t, w.Body.String(), "Access denied", path)
+				assert.NotContains(t, w.Body.String(), "<b>player")
+			}
+			assert.Equal(t, http.StatusForbidden, f.do("GET", "/api/user/status", token, "").Code)
+			// the form cannot be used to get around it
+			assert.Equal(t, http.StatusForbidden, f.do("POST", "/api/login", token, `{"username":"boss","password":"secret"}`).Code)
+			// public download links stay public
+			assert.NotEqual(t, http.StatusForbidden, f.do("GET", "/share/none", token, "").Code)
+		})
+	}
+}
+
+func TestCfAccessFirstEmail(t *testing.T) {
+	f := newAccessFixture(t)
+	addTestUser(t, "admin", "")
+	token := f.sign(t, f.claims())
+
+	// nobody can match yet: the login form works
+	assert.Equal(t, http.StatusUnauthorized, f.do("GET", "/api/user/status", token, "").Code)
+	w := f.do("POST", "/api/login", token, `{"username":"admin","password":"secret"}`)
+	require.Equal(t, http.StatusOK, w.Code)
+	cookies := w.Result().Cookies()
+
+	// registering somebody else first does not lock the admin out
+	w = f.do("POST", "/api/user/add", token, `{"username":"friend","password":"x","role":"admin","email":"friend@example.com"}`, cookies...)
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.Equal(t, http.StatusForbidden, f.do("GET", "/api/user/status", token, "").Code)
+	w = f.do("GET", "/api/user/status", token, "", cookies...)
+	require.Equal(t, http.StatusOK, w.Code)
+
+	w = f.do("POST", "/api/user/email", token, `{"username":"admin","email":"friend@example.com"}`, cookies...)
+	assert.Equal(t, http.StatusBadRequest, w.Code, "an email belongs to one user")
+	w = f.do("POST", "/api/user/email", token, `{"username":"nobody","email":"a@example.com"}`, cookies...)
+	assert.Equal(t, http.StatusBadRequest, w.Code)
+	w = f.do("POST", "/api/user/email", token, `{"username":"admin","email":"Admin@example.com"}`, cookies...)
+	require.Equal(t, http.StatusOK, w.Code)
+
+	w = f.do("GET", "/api/user/status", token, "")
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Body.String(), `"username":"admin"`)
+	assert.Error(t, auth.addUser(User{Username: "copy", Password: "x", Email: "admin@example.com"}))
 }
 
 func TestCfAccessRejects(t *testing.T) {
-	f := newAccessFixture(t, "admin@example.com")
+	f := newAccessFixture(t)
+	addTestUser(t, "boss", "admin@example.com")
 	with := func(key string, value interface{}) string {
 		c := f.claims()
 		if value == nil {
@@ -161,8 +229,6 @@ func TestCfAccessRejects(t *testing.T) {
 	for name, token := range map[string]string{
 		"no token":        "",
 		"garbage":         "abc",
-		"not an admin":    with("email", "player@example.com"),
-		"service token":   with("email", nil),
 		"wrong audience":  with("aud", []string{"other-app"}),
 		"wrong issuer":    with("iss", "https://evil.cloudflareaccess.com"),
 		"expired":         with("exp", time.Now().Add(-time.Hour).Unix()),
@@ -179,35 +245,22 @@ func TestCfAccessRejects(t *testing.T) {
 	}
 }
 
-func TestCfAccessAdminList(t *testing.T) {
-	t.Run("empty list lets nobody in", func(t *testing.T) {
-		f := newAccessFixture(t, "")
-		assert.Equal(t, http.StatusUnauthorized, f.do("GET", "/api/user/status", f.sign(t, f.claims()), "").Code)
-	})
-	t.Run("star lets every email in, but no service token", func(t *testing.T) {
-		f := newAccessFixture(t, "*")
-		assert.Equal(t, http.StatusOK, f.do("GET", "/api/user/status", f.sign(t, f.claims()), "").Code)
-		c := f.claims()
-		delete(c, "email")
-		assert.Equal(t, http.StatusUnauthorized, f.do("GET", "/api/user/status", f.sign(t, c), "").Code)
-	})
-}
-
 func TestCfAccessAndPasswordLogin(t *testing.T) {
-	f := newAccessFixture(t, "admin@example.com")
-	require.NoError(t, auth.addUser(User{Username: "local", Password: "secret", Role: "admin"}))
+	f := newAccessFixture(t)
+	addTestUser(t, "local", "")
+	addTestUser(t, "boss", "admin@example.com")
 	token := f.sign(t, f.claims())
 
-	// the form still works, with and without Access in front
+	// without Access in front the form works as before
 	w := f.do("POST", "/api/login", "", `{"username":"local","password":"secret"}`)
 	require.Equal(t, http.StatusOK, w.Code)
 	cookies := w.Result().Cookies()
 	require.NotEmpty(t, cookies)
-	for _, tok := range []string{"", token} {
-		w = f.do("GET", "/api/user/status", tok, "", cookies...)
-		require.Equal(t, http.StatusOK, w.Code)
-		assert.Contains(t, w.Body.String(), `"username":"local"`)
-	}
+	w = f.do("GET", "/api/user/status", "", "", cookies...)
+	assert.Contains(t, w.Body.String(), `"username":"local"`)
+	// a matching Access user wins over the session
+	w = f.do("GET", "/api/user/status", token, "", cookies...)
+	assert.Contains(t, w.Body.String(), `"username":"boss"`)
 	w = f.do("GET", "/api/logout", "", "", cookies...)
 	assert.Contains(t, w.Body.String(), "logged out")
 
@@ -219,17 +272,17 @@ func TestCfAccessAndPasswordLogin(t *testing.T) {
 }
 
 func TestNewCfAccessVerifier(t *testing.T) {
-	v, err := newCfAccessVerifier("", "", "a@example.com")
+	v, err := newCfAccessVerifier("", "")
 	assert.NoError(t, err)
 	assert.Nil(t, v)
 
-	_, err = newCfAccessVerifier("myteam", "", "")
+	_, err = newCfAccessVerifier("myteam", "")
 	assert.Error(t, err)
-	_, err = newCfAccessVerifier("", "aud", "")
+	_, err = newCfAccessVerifier("", "aud")
 	assert.Error(t, err)
 
 	for _, domain := range []string{"myteam", "myteam.cloudflareaccess.com", "https://myteam.cloudflareaccess.com/"} {
-		v, err = newCfAccessVerifier(domain, "aud", "")
+		v, err = newCfAccessVerifier(domain, "aud")
 		require.NoError(t, err)
 		assert.Equal(t, "https://myteam.cloudflareaccess.com", v.issuer)
 	}

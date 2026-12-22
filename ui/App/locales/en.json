@@ -360,6 +360,7 @@
     "users": {
         "title": "Users",
         "user_list": "List of Users",
+        "edit_email": "Edit email",
         "change_password": {
             "title": "Change Password",
             "update_successful": "Password changed",

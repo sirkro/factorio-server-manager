@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html/template"
 	"io"
 	"log"
 	"math/big"
@@ -39,12 +40,10 @@ type cfAccessClaims struct {
 	jwt.RegisteredClaims
 }
 
-// cfAccessVerifier checks Cloudflare Access tokens and decides who is an admin.
+// cfAccessVerifier checks Cloudflare Access tokens.
 type cfAccessVerifier struct {
 	issuer   string
 	audience string
-	admins   map[string]bool
-	allowAll bool
 	client   *http.Client
 
 	mu          sync.Mutex
@@ -54,7 +53,7 @@ type cfAccessVerifier struct {
 }
 
 // newCfAccessVerifier returns nil without an error when the feature is not configured.
-func newCfAccessVerifier(teamDomain, audience, admins string) (*cfAccessVerifier, error) {
+func newCfAccessVerifier(teamDomain, audience string) (*cfAccessVerifier, error) {
 	teamDomain = strings.TrimSpace(teamDomain)
 	audience = strings.TrimSpace(audience)
 	if teamDomain == "" && audience == "" {
@@ -69,68 +68,26 @@ func newCfAccessVerifier(teamDomain, audience, admins string) (*cfAccessVerifier
 		host += ".cloudflareaccess.com"
 	}
 
-	v := &cfAccessVerifier{
+	return &cfAccessVerifier{
 		issuer:   "https://" + host,
 		audience: audience,
-		admins:   map[string]bool{},
 		client:   &http.Client{Timeout: 10 * time.Second},
-	}
-	for _, email := range strings.Split(admins, ",") {
-		email = strings.ToLower(strings.TrimSpace(email))
-		switch email {
-		case "":
-		case "*":
-			v.allowAll = true
-		default:
-			v.admins[email] = true
-		}
-	}
-	return v, nil
+	}, nil
 }
 
 func setupCfAccess(config bootstrap.Config) {
 	var err error
-	cfAccess, err = newCfAccessVerifier(config.CfAccessTeamDomain, config.CfAccessAud, config.CfAccessAdmins)
+	cfAccess, err = newCfAccessVerifier(config.CfAccessTeamDomain, config.CfAccessAud)
 	if err != nil {
 		log.Printf("Cloudflare Access login disabled: %s", err)
 		return
 	}
-	if cfAccess == nil {
-		return
-	}
-	switch {
-	case cfAccess.allowAll:
-		log.Printf("Cloudflare Access login enabled for %s: everyone the Access policy lets through is an admin", cfAccess.issuer)
-	case len(cfAccess.admins) == 0:
-		log.Printf("Cloudflare Access login has no admins: set FSM_CF_ACCESS_ADMINS to a list of emails, or to * for everyone")
-	default:
-		log.Printf("Cloudflare Access login enabled for %s: %d admin(s)", cfAccess.issuer, len(cfAccess.admins))
+	if cfAccess != nil {
+		log.Printf("Cloudflare Access login enabled for %s", cfAccess.issuer)
 	}
 }
 
-// adminEmail returns the email of the admin who sent the request through
-// Cloudflare Access, or "" when the request carries no valid admin token.
-func (v *cfAccessVerifier) adminEmail(r *http.Request) string {
-	if v == nil {
-		return ""
-	}
-	token := r.Header.Get(cfAccessHeader)
-	if token == "" {
-		return ""
-	}
-
-	email, err := v.verify(token)
-	if err != nil {
-		log.Printf("Rejected Cloudflare Access token: %s", err)
-		return ""
-	}
-	// service tokens have no email
-	if email == "" || !(v.allowAll || v.admins[email]) {
-		return ""
-	}
-	return email
-}
-
+// verify returns the email in a valid token. Service tokens have no email.
 func (v *cfAccessVerifier) verify(token string) (string, error) {
 	var claims cfAccessClaims
 	_, err := jwt.ParseWithClaims(token, &claims,
@@ -147,7 +104,7 @@ func (v *cfAccessVerifier) verify(token string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return strings.ToLower(strings.TrimSpace(claims.Email)), nil
+	return normalizeEmail(claims.Email), nil
 }
 
 // key returns the signing key with the given ID and downloads the keys when
@@ -218,10 +175,10 @@ func (v *cfAccessVerifier) fetchKeys() (map[string]*rsa.PublicKey, error) {
 	return keys, nil
 }
 
-// identity is the logged in user of a request, set by AuthMiddleware.
+// identity is the logged in user of a request.
 type identity struct {
 	username string
-	// true when logged in through Cloudflare Access: there is no user in the database
+	// true when logged in through Cloudflare Access instead of the login form
 	cfAccess bool
 }
 
@@ -235,3 +192,103 @@ func currentIdentity(r *http.Request) identity {
 	id, _ := r.Context().Value(identityKey{}).(identity)
 	return id
 }
+
+// CfAccessMiddleware runs for every route, also the ones without login.
+// A request with a valid Cloudflare Access token is logged in as the user with
+// the same email. Without such a user it is denied, except when
+//   - it has a session from the login form, or
+//   - no user has an email yet, so that the first one can be registered.
+//
+// Requests without a valid token are left to the login form.
+func CfAccessMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		token := r.Header.Get(cfAccessHeader)
+		if cfAccess == nil || token == "" || strings.HasPrefix(r.URL.Path, "/share/") {
+			next.ServeHTTP(w, r)
+			return
+		}
+
+		email, err := cfAccess.verify(token)
+		if err != nil {
+			log.Printf("Rejected Cloudflare Access token: %s", err)
+			next.ServeHTTP(w, r)
+			return
+		}
+
+		username, err := auth.usernameByEmail(email)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		if username != "" {
+			next.ServeHTTP(w, withIdentity(r, identity{username: username, cfAccess: true}))
+			return
+		}
+
+		allowed, err := mayUseLoginForm(r)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		if allowed {
+			next.ServeHTTP(w, r)
+			return
+		}
+
+		log.Printf("Cloudflare Access: no user with email %q, denied %s %s", email, r.Method, r.URL.Path)
+		denyCfAccess(w, r, email)
+	})
+}
+
+func mayUseLoginForm(r *http.Request) (bool, error) {
+	if session, err := sessionStore.Get(r, sessionCookieName); err == nil {
+		if username, _ := session.Values["username"].(string); username != "" {
+			ok, err := auth.hasUser(username)
+			if ok || err != nil {
+				return ok, err
+			}
+		}
+	}
+	registered, err := auth.hasAnyEmail()
+	return !registered, err
+}
+
+func denyCfAccess(w http.ResponseWriter, r *http.Request, email string) {
+	w.Header().Set("Cache-Control", "no-store")
+	if strings.HasPrefix(r.URL.Path, "/api/") {
+		http.Error(w, "Access denied: no user with this email", http.StatusForbidden)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(http.StatusForbidden)
+	err := cfAccessDeniedPage.Execute(w, map[string]string{"Email": email, "Logout": cfAccessLogoutPath})
+	if err != nil {
+		log.Printf("Error writing access denied page: %s", err)
+	}
+}
+
+var cfAccessDeniedPage = template.Must(template.New("denied").Parse(`<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Access denied</title>
+<style>
+body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #000; color: #e5e5e5; font-family: sans-serif; }
+main { max-width: 26rem; margin: 1rem; padding: 1.5rem 2rem; background: #313031; border: 2px solid #1c1c1c; }
+h1 { margin: 0 0 1rem; font-size: 1.4rem; color: #ffe6c0; }
+p { line-height: 1.5; overflow-wrap: anywhere; }
+a { display: inline-block; margin-top: .5rem; padding: .5rem 1rem; background: #e39827; color: #000; font-weight: bold; text-decoration: none; }
+</style>
+</head>
+<body>
+<main>
+<h1>Access denied</h1>
+{{if .Email}}<p>You are signed in to Cloudflare Access as <strong>{{.Email}}</strong>, but no Factorio Server Manager user has this email.</p>
+<p>Ask an administrator to add it to your user.</p>
+{{else}}<p>Your Cloudflare Access sign-in has no email, so it does not match a Factorio Server Manager user.</p>
+{{end}}<a href="{{.Logout}}">Sign in with another account</a>
+</main>
+</body>
+</html>
+`))

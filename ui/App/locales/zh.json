@@ -360,6 +360,7 @@
     "users": {
         "title": "用户",
         "user_list": "用户列表",
+        "edit_email": "修改邮箱",
         "change_password": {
             "title": "修改密码",
             "update_successful": "密码已修改",

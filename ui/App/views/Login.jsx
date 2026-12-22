@@ -33,10 +33,17 @@ const Login = ({handleLogin}) => {
     // on mount check if user is authenticated
     useEffect(() => {
         (async () => {
-            const status = await user.status();
-            if (status?.username) {
-                await handleLogin(status);
-                navigate(location?.state?.from || '/');
+            try {
+                const status = await user.status();
+                if (status?.username) {
+                    await handleLogin(status);
+                    navigate(location?.state?.from || '/');
+                }
+            } catch (e) {
+                // Cloudflare Access user without a matching FSM user: the server has the page for it
+                if (e.response?.status === 403) {
+                    window.location.reload();
+                }
             }
         })();
     }, [])
