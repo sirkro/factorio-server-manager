@@ -2,6 +2,10 @@
 
 Changes of this fork. History of the original project: [CHANGELOG-upstream.md](CHANGELOG-upstream.md). Detailed items: [ROADMAP.md](ROADMAP.md).
 
+## [6.10.0] - 2026-12-22
+### Added
+- `GET /health` for monitoring, without login: answers `200` when FSM works and shows how many servers are running, e.g. `"servers":"1/2"`. Stopped servers do not make FSM unhealthy
+
 ## [6.9.2] - 2026-12-22
 ### Changed
 - Docker: the setup wizard, the update check and the update steps use this fork (`ghcr.io/sirkro/factorio-server-manager`) instead of `joey00797-cell`. Installs without Docker still get their updates from upstream

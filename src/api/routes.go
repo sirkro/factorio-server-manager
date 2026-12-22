@@ -56,6 +56,11 @@ func NewRouter() *mux.Router {
 		Name("PublicLocalesGet").
 		HandlerFunc(LocalesGetHandler)
 
+	mainRouter.Path(healthPath).
+		Methods("GET", "HEAD").
+		Name("Health").
+		HandlerFunc(HealthHandler)
+
 	mainRouter.Path("/api/info").
 		Methods("GET").
 		Name("Info").

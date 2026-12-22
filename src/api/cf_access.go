@@ -203,7 +203,7 @@ func currentIdentity(r *http.Request) identity {
 func CfAccessMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		token := r.Header.Get(cfAccessHeader)
-		if cfAccess == nil || token == "" || strings.HasPrefix(r.URL.Path, "/share/") {
+		if cfAccess == nil || token == "" || r.URL.Path == healthPath || strings.HasPrefix(r.URL.Path, "/share/") {
 			next.ServeHTTP(w, r)
 			return
 		}

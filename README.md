@@ -12,6 +12,7 @@ Fork of [OpenFactorioServerManager/factorio-server-manager](https://github.com/O
 * Scheduled save backups: retention, pin, rename, restore into any server
 * Factorio versions are pinned per server; stab/exp channels change only when you ask
 * Watchdog, RCON status, logs, inline server settings
+* Health endpoint for monitoring, with the number of running servers
 * Help tab with a quick start and a danger zone (wipe or delete a server)
 * Languages: EN, RU
 
@@ -124,7 +125,7 @@ FSM and `cloudflared` run in the same stack. The web UI is only reachable throug
    ```yaml
    services:
      fsm:
-       image: ghcr.io/sirkro/factorio-server-manager:6.9.2
+       image: ghcr.io/sirkro/factorio-server-manager:6.10.0
        restart: unless-stopped
        environment:
          FSM_SERVER_IP: ${FSM_SERVER_IP}
@@ -149,6 +150,29 @@ FSM and `cloudflared` run in the same stack. The web UI is only reachable throug
 6. Start it with `docker compose up -d` and open the hostname. `docker compose logs fsm` should show `Cloudflare Access login enabled for ...`, The initial password for the `admin` user is in `fsm-data/admin-credentials.txt`, not in the log. Log in with it and set your email under Users, see above.
 
 Back up both folders: `fsm-data` holds the users and save backups, `factorio-server` the servers with their saves and mods. Recreating the `fsm` container stops the running Factorio servers.
+
+## Health check
+
+`GET /health` needs no login and shows how many of the servers are running:
+
+```json
+{"status":"ok","servers":"1/2","running":1,"total":2}
+```
+
+It answers `200` as long as FSM itself works. Stopped servers do not change that, since they may be stopped on purpose. To be warned about them, compare `running` with the number you expect.
+
+In Docker Compose:
+
+```yaml
+healthcheck:
+  test: ["CMD", "curl", "-fsS", "http://localhost/health"]
+  interval: 30s
+  timeout: 5s
+  retries: 3
+  start_period: 30s
+```
+
+With macvlan and another `HTTP_PORT` than 80, add the port to the URL.
 
 ## Building from source
 See [DEVELOPMENT.md](DEVELOPMENT.md).
