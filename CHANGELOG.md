@@ -2,9 +2,10 @@
 
 Changes of this fork. History of the original project: [CHANGELOG-upstream.md](CHANGELOG-upstream.md). Detailed items: [ROADMAP.md](ROADMAP.md).
 
-## [Unreleased]
+## [6.8.0] - 2026-12-22
 ### Added
 - Login through Cloudflare Access: admins behind a `cloudflared` tunnel skip the FSM login form (`FSM_CF_ACCESS_TEAM_DOMAIN`, `FSM_CF_ACCESS_AUD`, `FSM_CF_ACCESS_ADMINS`, see README)
+- Docker image on ghcr.io: pushing a version tag (`v6.8.0`) builds and publishes it
 
 ## [6.7.4] - 2026-11-06
 ### Added

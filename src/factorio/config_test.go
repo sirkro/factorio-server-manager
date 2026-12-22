@@ -89,6 +89,8 @@ func TestEnsureInstanceFilesCreatesOwnedSaveDirAndWriteData(t *testing.T) {
 	paths := buildInstancePaths(
 		filepath.Join(tempDir, "instances", "7"),
 		filepath.Join(tempDir, "versions", "2.0.77"),
+		"7",
+		filepath.Join(tempDir, "fsm-data"),
 	)
 
 	if err := EnsureInstanceFiles(paths); err != nil {
