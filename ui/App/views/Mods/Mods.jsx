@@ -16,7 +16,7 @@ import PresetPanel from "./components/PresetPanel";
 import presetsResource from "../../../api/resources/presets";
 import modLibrary from "../../../api/resources/modLibrary";
 import { useTranslation } from "react-i18next";
-import {useParams} from "react-router-dom";
+import {useParams} from "react-router";
 import ServerScopeHeader from "../../components/ServerScopeHeader";
 
 const Mods = () => {

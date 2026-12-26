@@ -1,6 +1,6 @@
 import ProgressBar from "../components/ProgressBar";
 import React, {useCallback, useEffect, useMemo, useState} from "react";
-import {Link} from "react-router-dom";
+import {Link} from "react-router";
 import Panel from "../components/Panel";
 import Button from "../components/Button";
 import serverResource from "../../api/resources/server";

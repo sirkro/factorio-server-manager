@@ -6,7 +6,7 @@ import socket from "../../api/socket";
 import log from "../../api/resources/log";
 import serverResource from "../../api/resources/server";
 import {useTranslation} from "react-i18next";
-import {useParams} from "react-router-dom";
+import {useParams} from "react-router";
 import ServerScopeHeader from "../components/ServerScopeHeader";
 
 const POLL_INTERVAL_MS = 2000;

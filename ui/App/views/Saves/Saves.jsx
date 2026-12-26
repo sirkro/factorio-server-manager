@@ -7,7 +7,7 @@ import {FontAwesomeIcon} from "@fortawesome/react-fontawesome";
 import {faDownload, faTrashAlt, faPlay, faSync, faUpload, faLock, faLockOpen, faPencilAlt, faCheck, faTimes} from "@fortawesome/free-solid-svg-icons";
 import Button from "../../components/Button";
 import { useTranslation } from "react-i18next";
-import {useParams} from "react-router-dom";
+import {useParams} from "react-router";
 import serverResource from "../../../api/resources/server";
 import ServerScopeHeader from "../../components/ServerScopeHeader";
 

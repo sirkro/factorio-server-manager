@@ -1,5 +1,5 @@
 import React, {useEffect, useState} from "react";
-import {useParams, useNavigate, useLocation} from "react-router-dom";
+import {useParams, useNavigate, useLocation} from "react-router";
 import {useTranslation} from "react-i18next";
 import serverResource from "../../api/resources/server";
 
