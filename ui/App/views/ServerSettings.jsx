@@ -8,7 +8,7 @@ import InputPassword from "../components/InputPassword";
 import Button from "../components/Button";
 import {useForm} from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import {useParams} from "react-router-dom";
+import {useParams} from "react-router";
 import ServerScopeHeader from "../components/ServerScopeHeader";
 import serverResource from "../../api/resources/server";
 

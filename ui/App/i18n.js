@@ -22,7 +22,7 @@ i18n
         react: {
             useSuspense: false,
         },
-        initImmediate: false,
+        initAsync: false,
     });
 
 export default i18n;

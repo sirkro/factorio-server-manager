@@ -3,7 +3,7 @@ import Button from "../components/Button";
 import React, {useEffect, useState} from "react";
 import settingsResource from "../../api/resources/settings";
 import { useTranslation } from "react-i18next";
-import {useParams} from "react-router-dom";
+import {useParams} from "react-router";
 import ServerScopeHeader from "../components/ServerScopeHeader";
 
 const GameSettings = () => {

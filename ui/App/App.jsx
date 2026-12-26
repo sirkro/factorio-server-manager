@@ -2,9 +2,8 @@ import React, {useCallback, useState} from 'react';
 
 import user from "../api/resources/user";
 import Login from "./views/Login";
-import {Navigate, Route, Routes} from "react-router";
+import {BrowserRouter, Navigate, Outlet, Route, Routes} from "react-router";
 import Controls from "./views/Controls";
-import {BrowserRouter, Outlet} from "react-router-dom";
 import ServerLogs from "./views/ServerLogs";
 import Saves from "./views/Saves/Saves";
 import Layout from "./components/Layout";
