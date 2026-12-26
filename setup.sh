@@ -70,7 +70,7 @@ fi
 # Create Dockerfile-run
 create_dockerfile() {
 cat > /tmp/Dockerfile-run << 'DOCKERFILE'
-FROM debian:bookworm-slim
+FROM debian:13-slim
 RUN apt-get update && apt-get install -y ca-certificates xz-utils curl jq && rm -rf /var/lib/apt/lists/*
 COPY entrypoint.sh /opt/entrypoint.sh
 COPY factorio-server-manager /opt/fsm/factorio-server-manager
@@ -170,7 +170,7 @@ fsm-build() {
     docker builder prune -f 2>/dev/null || true
     rm -rf /tmp/fsm-output2
     cat > /tmp/Dockerfile-run << 'DOCKERFILE'
-FROM debian:bookworm-slim
+FROM debian:13-slim
 RUN apt-get update && apt-get install -y ca-certificates xz-utils curl jq && rm -rf /var/lib/apt/lists/*
 COPY entrypoint.sh /opt/entrypoint.sh
 COPY factorio-server-manager /opt/fsm/factorio-server-manager
