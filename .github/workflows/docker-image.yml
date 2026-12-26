@@ -1,5 +1,6 @@
-# Builds the Docker image and publishes it to ghcr.io/<owner>/<repo> for version
-# tags (v6.8.0 -> 6.8.0 and latest). Pull requests only build it.
+# Tests the code, builds the Docker image and checks that it starts. Version
+# tags (v6.8.0 -> 6.8.0 and latest) then publish that same image to
+# ghcr.io/<owner>/<repo>. Pull requests publish nothing.
 name: Docker image
 
 on:
@@ -7,17 +8,14 @@ on:
     tags:
       - 'v*.*.*'
   pull_request:
-    paths:
-      - '.github/workflows/docker-image.yml'
-      - 'docker/Dockerfile-local'
-      - 'docker/entrypoint.sh'
-      - 'Makefile'
 
 permissions:
   contents: read
-  packages: write
 
 jobs:
+  test:
+    uses: ./.github/workflows/test-workflow.yml
+
   image:
     runs-on: ubuntu-latest
     steps:
@@ -47,17 +45,47 @@ jobs:
           tags: |
             type=semver,pattern={{version}}
             type=ref,event=pr
-      - name: Log in to ghcr.io
-        if: github.event_name == 'push'
-        uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/build-push-action@v7
         with:
           context: image/factorio-server-manager
           file: docker/Dockerfile-local
-          push: ${{ github.event_name == 'push' }}
+          load: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+
+      - name: Check that the image starts
+        env:
+          IMAGE: ghcr.io/${{ github.repository }}:${{ steps.meta.outputs.version }}
+        run: docker/test-image.sh "$IMAGE"
+
+      - name: Save the image
+        if: github.event_name == 'push'
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: docker save $TAGS | gzip > image.tar.gz
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'push'
+        with:
+          name: image
+          path: image.tar.gz
+          retention-days: 1
+
+  publish:
+    if: github.event_name == 'push'
+    needs: [test, image]
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: image
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Push all tags
+        run: |
+          gunzip -c image.tar.gz | docker load
+          docker push --all-tags "ghcr.io/${GITHUB_REPOSITORY,,}"
