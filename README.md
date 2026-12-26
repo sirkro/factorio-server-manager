@@ -152,6 +152,8 @@ FSM and `cloudflared` run in the same stack. The web UI is only reachable throug
 
 Back up both folders: `fsm-data` holds the users and save backups, `factorio-server` the servers with their saves and mods. Stopping, restarting or updating the `fsm` container saves and stops the running Factorio servers first, and only those with autostart come back. Docker kills them after 10 seconds unless `stop_grace_period` (or `docker stop -t`) gives them more time, so keep it higher than the time your largest map needs to save.
 
+Every Tuesday the latest release is built again with the newest Debian packages and Go. When something changed, the image replaces `latest` and its version tag, and also gets a tag with the date, such as `6.10.1-20270105`. Use one of those to go back to an earlier build.
+
 ## Health check
 
 `GET /health` needs no login and shows how many of the servers are running:

@@ -6,6 +6,11 @@ on:
     branches:
       - master
   workflow_call:
+    inputs:
+      ref:
+        description: What to test; empty is the commit that started the workflow
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -23,6 +28,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
@@ -35,9 +42,12 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
       - uses: actions/setup-go@v7
         with:
           go-version: stable
+          check-latest: true
           cache-dependency-path: src/go.sum
       # The full suite needs a Factorio account, so only the short tests run.
       - run: go test ./... -v -short
