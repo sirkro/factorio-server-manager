@@ -1,6 +1,9 @@
-# Tests the code, builds the Docker image and checks that it starts. Version
-# tags (v6.8.0 -> 6.8.0 and latest) then publish that same image to
-# ghcr.io/<owner>/<repo>. Pull requests publish nothing.
+# Tests the code, builds the Docker image and checks that it starts. Then:
+# - Pull requests publish nothing.
+# - A version tag publishes the image to ghcr.io/<owner>/<repo> (v6.8.0 -> 6.8.0 and latest).
+# - Every week the latest release is built again with the newest Debian packages
+#   and Go. If any of them changed, it replaces 6.8.0 and latest, and also gets
+#   a tag that stays, such as 6.8.0-20270105.
 name: Docker image
 
 on:
@@ -8,34 +11,83 @@ on:
     tags:
       - 'v*.*.*'
   pull_request:
+  schedule:
+    - cron: '17 3 * * 2' # UTC, Tuesday 04:17 in Norway (05:17 in summer)
+  workflow_dispatch: # the weekly build, started by hand
 
 permissions:
   contents: read
 
+# a weekly build that started before a release must not overwrite it afterwards
+concurrency:
+  group: docker-image-${{ github.event_name == 'pull_request' && github.ref || 'publish' }}
+
 jobs:
+  source:
+    runs-on: ubuntu-latest
+    outputs:
+      ref: ${{ steps.source.outputs.ref }}
+      rebuild: ${{ steps.source.outputs.rebuild }}
+    steps:
+      - id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          case "$EVENT" in
+            schedule | workflow_dispatch)
+              tag=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+              echo "ref=refs/tags/$tag" >> "$GITHUB_OUTPUT"
+              echo "rebuild=true" >> "$GITHUB_OUTPUT"
+              echo "Rebuilding $tag" >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            *)
+              echo "ref=$GITHUB_REF" >> "$GITHUB_OUTPUT"
+              echo "rebuild=false" >> "$GITHUB_OUTPUT"
+              ;;
+          esac
+
   test:
+    needs: source
     uses: ./.github/workflows/test-workflow.yml
+    with:
+      ref: ${{ needs.source.outputs.ref }}
 
   image:
+    needs: source
     runs-on: ubuntu-latest
+    env:
+      REF: ${{ needs.source.outputs.ref }}
+      REBUILD: ${{ needs.source.outputs.rebuild }}
+    outputs:
+      publish: ${{ steps.publish.outputs.publish }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.source.outputs.ref }}
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
       - uses: actions/setup-go@v7
         with:
           go-version: stable
+          check-latest: true
           cache-dependency-path: src/go.sum
 
       # The archive holds the binary, app/ and conf.json that Dockerfile-local copies.
       - name: Build
-        env:
-          VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'dev' }}
+        id: build
         run: |
+          case "$REF" in
+            refs/tags/*) VERSION=${REF#refs/tags/} ;;
+            *) VERSION=dev ;;
+          esac
           make build VERSION="$VERSION"
           unzip -q build/factorio-server-manager-linux.zip -d image
           cp docker/entrypoint.sh image/factorio-server-manager/
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "rebuild_tag=${VERSION#v}-$(date +%Y%m%d)" >> "$GITHUB_OUTPUT"
+          echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - uses: docker/setup-buildx-action@v4
       - id: meta
@@ -43,12 +95,17 @@ jobs:
         with:
           images: ghcr.io/${{ github.repository }}
           tags: |
-            type=semver,pattern={{version}}
+            type=semver,pattern={{version}},value=${{ steps.build.outputs.version }},enable=${{ steps.build.outputs.version != 'dev' }}
+            type=raw,value=${{ steps.build.outputs.rebuild_tag }},enable=${{ env.REBUILD == 'true' }}
             type=ref,event=pr
+          labels: |
+            org.opencontainers.image.revision=${{ steps.build.outputs.revision }}
       - uses: docker/build-push-action@v7
         with:
           context: image/factorio-server-manager
           file: docker/Dockerfile-local
+          pull: true
+          no-cache: true
           load: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
@@ -58,20 +115,53 @@ jobs:
           IMAGE: ghcr.io/${{ github.repository }}:${{ steps.meta.outputs.version }}
         run: docker/test-image.sh "$IMAGE"
 
+      # Every update of the container disconnects the players, so a rebuild
+      # without news is not published.
+      - name: Decide whether to publish
+        id: publish
+        env:
+          IMAGE: ghcr.io/${{ github.repository }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          if [ "$REBUILD" != true ]; then
+            echo "publish=${{ github.event_name == 'push' }}" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          contents() { # image: its version, Go release and Debian packages
+            docker inspect -f '{{index .Config.Labels "org.opencontainers.image.version"}}' "$1"
+            container=$(docker create "$1")
+            docker cp -q "$container:/opt/fsm/factorio-server-manager" binary
+            docker rm "$container" > /dev/null
+            go version binary
+            docker run --rm --entrypoint dpkg-query "$1" -W
+          }
+          contents "$IMAGE:$VERSION" > new.txt
+          # the published image replaces the local tag, so look at it under its digest
+          docker buildx imagetools inspect "$IMAGE:latest" --format '{{.Manifest.Digest}}' > digest.txt
+          docker pull -q "$IMAGE@$(cat digest.txt)"
+          contents "$IMAGE@$(cat digest.txt)" > old.txt
+          if diff old.txt new.txt > changes.txt; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "No newer packages, nothing to publish." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+            { echo "Changes from the published image:"; echo '```'; cat changes.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Save the image
-        if: github.event_name == 'push'
+        if: steps.publish.outputs.publish == 'true'
         env:
           TAGS: ${{ steps.meta.outputs.tags }}
         run: docker save $TAGS | gzip > image.tar.gz
       - uses: actions/upload-artifact@v7
-        if: github.event_name == 'push'
+        if: steps.publish.outputs.publish == 'true'
         with:
           name: image
           path: image.tar.gz
           retention-days: 1
 
   publish:
-    if: github.event_name == 'push'
+    if: needs.image.outputs.publish == 'true'
     needs: [test, image]
     runs-on: ubuntu-latest
     permissions:

@@ -6,79 +6,19 @@ and [Docker Compose](https://docs.docker.com/compose/install/) installed.
 
 ## Getting started?
 
-Copy `docker-compose.yaml` and `.env` files from this repository to somewhere on your server.
-
-Edit values in the `.env` file:
-* `RCON_PASS` (default empty string): Password for Factorio RCON (FSM uses it to communicate with the Factorio server). \
-  If left empty, a random password will be generated and saved on the first start of the server. You can see the password in `fsm-data/conf.json` file.
-* `DOMAIN_NAME` (must be set manually): The domain name where your FSM UI will be available. Must be set,
-  so [Let's Encrypt](https://letsencrypt.org/) service can issue a valid HTTPS certificate for this domain.
-* `EMAIL_ADDRESS` (must be set manually): Your email address. Used only by Let's Encrypt service.
-
-Alternatively you can ignore `.env` file and edit this values directly in `environment` section of `docker-compose.yaml`.
-But remember that if `.env` file is present, values set there take precedence over values set in `docker-compose.yaml`.
-
-Now you can start the container by running:
-
-```
-docker-compose up -d
-```
-
-### Simple configuration without HTTPS
-
-If you don't care about HTTPS and want to run just the Factorio Server Manager, or want to run it on a local machine you can use `docker-compose.simple.yaml`.
-
-Ignore `DOMAIN_NAME` and `EMAIL_ADDREESS` variables in `.env` file and run
-```
-docker-compose -f docker-compose.simple.yaml up -d
-```
-
-### Factorio version
-
-By default container will download the latest version of factorio. If you want to use specific version, you can change
-the value of `FACTORIO_VERSION=latest` variable in the `docker-compose.yaml` file.
-Any version can be used. Using `latest` will download the newest beta version. Using `stable` will download the newest stable version.
+See the [README](../README.md) for how to install and update the image `ghcr.io/sirkro/factorio-server-manager`.
 
 ### Managed server data
 
-Managed Factorio versions, server instances, saves, mods, and logs are stored under `/opt/factorio-server`. In the provided compose files this is persisted with `./factorio-server:/opt/factorio-server`.
+Managed Factorio versions, server instances, saves, mods, and logs are stored under `/opt/factorio-server`. Keep it on a volume, and `/opt/fsm-data` as well.
 
 Each server owns its save files in `/opt/factorio-server/instances/{server_id}/saves`. The old global `/opt/factorio/saves` path is only used as legacy input during migration into server `1`.
-
-## Accessing the application
-
-Go to the domain specified in your `.env` file in your web browser. If running on localhost access the application at http://localhost
-
-### First start
-
-When container starts it begins to download Factorio headless server archive, and only after that Factorio Server Manager server starts.
-So when docker-compose writes
-```
-Creating factorio-server-manager ... done
-```
-you have to wait several seconds before FSM UI becomes available.
-
-It may take some time for Let's Encrypt to issue the certificate, so for the first couple of minutes after starting the container you may see
-"Your connection is not private" error when you open your Factorio Server Manager address in your browser. This error should disappear within
-a couple of minutes, if configuration parameters are set correctly.
 
 ## Updating Credentials, adding and deleting users.
 
 An admin user is created initially using the credentials defined in the factorio-server-manager config file. When you haven't specified one, a random password is saved in `fsm-data/admin-credentials.txt`.
 
 Users can be added and deleted on the settings page.
-
-## Updating Factorio
-
-For now, you can't update/downgrade the Factorio version from the UI.
-
-You can however do this using docker images while sustaining your security settings and map/modfiles.
-
-If you want to update Factorio to the latest version:
-1. Save your game and stop Factorio server in FSM UI.
-2. Run `docker-compose restart` (or `docker-compose -f docker-compose.simple.yaml restart` if you are using simple configuration).
-
-After container starts, latest Factorio version will be downloaded and installed.
 
 ## Security
 

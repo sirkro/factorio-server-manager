@@ -2,6 +2,17 @@
 
 Changes of this fork. History of the original project: [CHANGELOG-upstream.md](CHANGELOG-upstream.md). Detailed items: [ROADMAP.md](ROADMAP.md).
 
+## [6.10.1] - 2026-12-26
+### Fixed
+- Docker: Factorio servers save and stop before the container does. Until now every update or restart of the container killed them, and what happened since the last autosave was lost. Set `stop_grace_period: 2m` for an existing container, or Docker still kills them after 10 seconds
+### Security
+- Docker: Debian 13 instead of 12, and the image is rebuilt every week with current packages
+- New versions of the Go and frontend packages with known vulnerabilities
+### Changed
+- Building from source needs Go 1.26 or newer
+### Removed
+- `docker/Dockerfile` and its compose files, which installed version 0.10.1 of the original project
+
 ## [6.10.0] - 2026-12-22
 ### Added
 - `GET /health` for monitoring, without login: answers `200` when FSM works and shows how many servers are running, e.g. `"servers":"1/2"`. Stopped servers do not make FSM unhealthy

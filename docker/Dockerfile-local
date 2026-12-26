@@ -1,5 +1,7 @@
-FROM debian:bookworm-slim
-RUN apt-get update && apt-get install -y ca-certificates xz-utils curl jq bash iproute2 && rm -rf /var/lib/apt/lists/*
+# Factorio needs glibc, so no Alpine here
+FROM debian:13.8-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
+# The digest freezes the packages of the base image; upgrade adds the fixes since then
+RUN apt-get update && apt-get upgrade -y && apt-get install -y ca-certificates xz-utils curl jq bash iproute2 && rm -rf /var/lib/apt/lists/*
 COPY entrypoint.sh /opt/entrypoint.sh
 COPY factorio-server-manager /opt/fsm/factorio-server-manager
 COPY app /opt/fsm/app

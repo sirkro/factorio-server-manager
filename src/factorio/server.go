@@ -81,6 +81,9 @@ func GetFactorioServer() (f *Server) {
 }
 
 func (server *Server) Run() error {
+	if shuttingDown.Load() {
+		return errShuttingDown
+	}
 	var err error
 	if manager := GetServerManager(); manager != nil {
 		if err := manager.EnsureServerVersion(server); err != nil {
@@ -199,6 +202,10 @@ func (server *Server) Run() error {
 		log.Println("Mod sync complete, starting server")
 	}
 
+	// installing Factorio or syncing mods above can take minutes
+	if shuttingDown.Load() {
+		return errShuttingDown
+	}
 	err = server.Cmd.Start()
 	if err != nil {
 		log.Printf("Factorio process failed to start: %s", err)
