@@ -125,7 +125,7 @@ FSM and `cloudflared` run in the same stack. The web UI is only reachable throug
    ```yaml
    services:
      fsm:
-       image: ghcr.io/sirkro/factorio-server-manager:6.10.0
+       image: ghcr.io/sirkro/factorio-server-manager:6.10.1
        restart: unless-stopped
        stop_grace_period: 2m
        environment:

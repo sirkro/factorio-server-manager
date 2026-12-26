@@ -1,0 +1,29 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", "docker:pinDigests"],
+  "timezone": "Europe/Oslo",
+  "schedule": ["* 0-5 * * 1"],
+  "osvVulnerabilityAlerts": true,
+  "automerge": false,
+  "vulnerabilityAlerts": {
+    "enabled": true,
+    "labels": ["security"]
+  },
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["* 0-5 * * 1"]
+  },
+  "packageRules": [
+    {
+      "description": "One PR a week for everything except new major versions",
+      "matchUpdateTypes": ["minor", "patch", "pin", "digest", "pinDigest"],
+      "groupName": "weekly updates"
+    },
+    {
+      "description": "Built locally by scripts/docker-windows-test.ps1",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["factorio-server-manager"],
+      "enabled": false
+    }
+  ]
+}
