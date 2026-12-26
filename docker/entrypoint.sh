@@ -101,6 +101,7 @@ docker network create -d macvlan \\
     fsm-lan
 docker run -d \\
     --name fsm \\
+    --stop-timeout 120 \\
     --network fsm-lan \\
     --ip ${CONTAINER_IP} \\
     -e FSM_SERVER_IP=${CONTAINER_IP} \\
@@ -129,6 +130,7 @@ echo "Pre-flight OK"
 docker stop fsm 2>/dev/null; docker rm fsm 2>/dev/null || true
 docker run -d \\
     --name fsm \\
+    --stop-timeout 120 \\
     -p ${HTTP_PORT}:80 \\
     -p ${UDP_START}-${UDP_END}:${UDP_START}-${UDP_END}/udp \\
     -e FSM_SERVER_IP=${HOST_IP} \\
@@ -158,6 +160,7 @@ services:
     image: ${IMAGE}
     container_name: fsm
     restart: unless-stopped
+    stop_grace_period: 2m
     environment:
       FSM_SERVER_IP: "${HOST_IP}"
     ports:
@@ -177,6 +180,7 @@ docker stop fsm 2>nul
 docker rm fsm 2>nul
 docker run -d ^
     --name fsm ^
+    --stop-timeout 120 ^
     -p ${HTTP_PORT}:80 ^
     -p ${UDP_START}-${UDP_END}:${UDP_START}-${UDP_END}/udp ^
     -e FSM_SERVER_IP=${HOST_IP} ^
@@ -345,9 +349,15 @@ show_ready
 
 tail -f $LOG_FILE &
 TAIL_PID=$!
-trap "kill $FSM_PID $TAIL_PID 2>/dev/null" INT TERM
+# FSM saves and stops the Factorio servers first. The trap interrupts wait, so
+# wait again until FSM is done; when this script ends, everything is killed.
+trap "kill $FSM_PID 2>/dev/null" INT TERM
 wait $FSM_PID
 FSM_CODE=$?
+while kill -0 $FSM_PID 2>/dev/null; do
+    wait $FSM_PID
+    FSM_CODE=$?
+done
 sleep 1
 kill $TAIL_PID 2>/dev/null
 echo "FSM exited with code $FSM_CODE"

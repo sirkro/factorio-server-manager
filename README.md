@@ -127,6 +127,7 @@ FSM and `cloudflared` run in the same stack. The web UI is only reachable throug
      fsm:
        image: ghcr.io/sirkro/factorio-server-manager:6.10.0
        restart: unless-stopped
+       stop_grace_period: 2m
        environment:
          FSM_SERVER_IP: ${FSM_SERVER_IP}
          FSM_CF_ACCESS_TEAM_DOMAIN: ${FSM_CF_ACCESS_TEAM_DOMAIN}
@@ -149,7 +150,7 @@ FSM and `cloudflared` run in the same stack. The web UI is only reachable throug
 
 6. Start it with `docker compose up -d` and open the hostname. `docker compose logs fsm` should show `Cloudflare Access login enabled for ...`, The initial password for the `admin` user is in `fsm-data/admin-credentials.txt`, not in the log. Log in with it and set your email under Users, see above.
 
-Back up both folders: `fsm-data` holds the users and save backups, `factorio-server` the servers with their saves and mods. Recreating the `fsm` container stops the running Factorio servers.
+Back up both folders: `fsm-data` holds the users and save backups, `factorio-server` the servers with their saves and mods. Stopping, restarting or updating the `fsm` container saves and stops the running Factorio servers first, and only those with autostart come back. Docker kills them after 10 seconds unless `stop_grace_period` (or `docker stop -t`) gives them more time, so keep it higher than the time your largest map needs to save.
 
 ## Health check
 

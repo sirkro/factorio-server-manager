@@ -36,6 +36,8 @@ func main() {
 		log.Fatalf("failed to initialize Factorio server manager: %v", err)
 	}
 
+	stopServersOnTerminate(manager)
+
 	// setup required mod directories after legacy migration has resolved paths
 	factorio.ModStartUp()
 	factorio.StartSaveBackupScheduler()
