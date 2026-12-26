@@ -7,6 +7,7 @@ COPY factorio-server-manager /opt/fsm/factorio-server-manager
 COPY app /opt/fsm/app
 COPY conf.json /opt/fsm/conf.json
 RUN chmod +x /opt/entrypoint.sh /opt/fsm/factorio-server-manager
+RUN rm /opt/fsm/app/bundle.js
 VOLUME /opt/fsm-data
 VOLUME /opt/factorio-server
 EXPOSE 80
