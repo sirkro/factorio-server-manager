@@ -162,3 +162,12 @@ cd ~ && rm -rf ~/factorio-server-manager && git clone https://github.com/sirkro/
 ```
 
 This will clone the repo, ask a few questions, and set everything up automatically.
+
+## Tests
+
+Every pull request runs these on GitHub, and a version is published only when they pass:
+
+```bash
+cd src && FSM_MODPACK_DIR=dev_pack FSM_DIR=../ FSM_CONF=../../conf.json.example go test ./... -short
+docker/test-image.sh <image>   # starts the image and checks that the web interface answers
+```

@@ -14,7 +14,7 @@ RUN cd src && go mod download
 
 # Кешируем npm зависимости отдельно
 COPY package.json package-lock.json ./
-RUN npm install
+RUN npm ci
 
 # Копируем остальное
 COPY ./ ./
