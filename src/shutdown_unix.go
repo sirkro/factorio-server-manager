@@ -7,7 +7,9 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
+	"github.com/OpenFactorioServerManager/factorio-server-manager/discord"
 	"github.com/OpenFactorioServerManager/factorio-server-manager/factorio"
 )
 
@@ -23,6 +25,7 @@ func stopServersOnTerminate(manager *factorio.ServerManager) {
 		log.Printf("Stopping all Factorio servers before FSM exits")
 		manager.StopAllServers()
 		log.Printf("All Factorio servers are stopped")
+		discord.Flush(5 * time.Second)
 		os.Exit(0)
 	}()
 }

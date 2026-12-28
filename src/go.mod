@@ -4,6 +4,7 @@ go 1.26.0
 
 require (
 	github.com/OpenFactorioServerManager/rcon v0.0.0-20120923215419-8fbb8268b60a
+	github.com/bwmarrin/discordgo v0.29.0
 	github.com/glebarez/sqlite v1.10.0
 	github.com/go-ini/ini v1.67.0
 	github.com/golang-jwt/jwt/v5 v5.2.2

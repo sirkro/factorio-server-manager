@@ -90,6 +90,7 @@ const LayoutContent = ({handleLogout}) => {
                             <Link to={`${serverPrefix}/mods`}>{t("mods.title")}</Link>
                             <Link to={`${serverPrefix}/server-settings`}>{t("server_settings.title")}</Link>
                             <Link to={`${serverPrefix}/game-settings`}>{t("game_settings.title")}</Link>
+                            <Link to={`${serverPrefix}/discord`}>{t("discord.title")}</Link>
                             <Link to={`${serverPrefix}/logs`} last={true}>{t("logs.title")}</Link>
                         </div>
                     </div>

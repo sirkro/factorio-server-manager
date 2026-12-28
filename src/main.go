@@ -8,6 +8,7 @@ import (
 
 	"github.com/OpenFactorioServerManager/factorio-server-manager/api"
 	"github.com/OpenFactorioServerManager/factorio-server-manager/bootstrap"
+	"github.com/OpenFactorioServerManager/factorio-server-manager/discord"
 	"github.com/OpenFactorioServerManager/factorio-server-manager/factorio"
 )
 
@@ -35,6 +36,9 @@ func main() {
 	if err != nil {
 		log.Fatalf("failed to initialize Factorio server manager: %v", err)
 	}
+
+	// before any server starts, so that no event is missed
+	discord.Start(os.Getenv("FSM_DISCORD_BOT_TOKEN"), manager)
 
 	stopServersOnTerminate(manager)
 

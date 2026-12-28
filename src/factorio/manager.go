@@ -54,6 +54,8 @@ type ServerRecord struct {
 	Autostart      bool          `json:"autostart"`
 	LastSave       string        `json:"last_save"`
 	Paths          InstancePaths `json:"paths"`
+
+	Discord *DiscordSettings `json:"discord,omitempty"`
 }
 
 type ServerCatalog struct {

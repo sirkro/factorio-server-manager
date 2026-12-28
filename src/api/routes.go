@@ -241,6 +241,24 @@ var apiRoutes = Routes{
 		DeleteServerHandler,
 		false,
 	}, {
+		"GetDiscordSettings",
+		"GET",
+		"/servers/{serverID}/discord",
+		GetDiscordSettingsHandler,
+		false,
+	}, {
+		"UpdateDiscordSettings",
+		"PUT",
+		"/servers/{serverID}/discord",
+		UpdateDiscordSettingsHandler,
+		false,
+	}, {
+		"TestDiscord",
+		"POST",
+		"/servers/{serverID}/discord/test",
+		TestDiscordHandler,
+		false,
+	}, {
 		"ScopedServerStatus",
 		"GET",
 		"/servers/{serverID}/status",

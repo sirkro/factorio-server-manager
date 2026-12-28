@@ -12,6 +12,7 @@ import Mods from "./views/Mods/Mods";
 import UserManagement from "./views/UserManagement/UserManagment";
 import ServerSettings from "./views/ServerSettings";
 import GameSettings from "./views/GameSettings";
+import Discord from "./views/Discord";
 import Help from "./views/Help";
 import "./i18n";
 
@@ -57,12 +58,14 @@ const App = () => {
                         <Route path="mods" element={<RedirectToServerScoped suffix="mods"/>}/>
                         <Route path="server-settings" element={<RedirectToServerScoped suffix="server-settings"/>}/>
                         <Route path="game-settings" element={<RedirectToServerScoped suffix="game-settings"/>}/>
+                        <Route path="discord" element={<RedirectToServerScoped suffix="discord"/>}/>
                         <Route path="console" element={<RedirectToServerScoped suffix="logs"/>}/>
                         <Route path="logs" element={<RedirectToServerScoped suffix="logs"/>}/>
                         <Route path="servers/:serverId/saves" element={<Saves/>}/>
                         <Route path="servers/:serverId/mods" element={<Mods/>}/>
                         <Route path="servers/:serverId/server-settings" element={<ServerSettings/>}/>
                         <Route path="servers/:serverId/game-settings" element={<GameSettings/>}/>
+                        <Route path="servers/:serverId/discord" element={<Discord/>}/>
                         <Route path="servers/:serverId/logs" element={<ServerLogs/>}/>
                         <Route path="user-management" element={<UserManagement/>}/>
                         <Route path="help" element={<Help/>}/>

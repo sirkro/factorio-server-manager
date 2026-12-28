@@ -2,6 +2,10 @@
 
 Changes of this fork. History of the original project: [CHANGELOG-upstream.md](CHANGELOG-upstream.md). Detailed items: [ROADMAP.md](ROADMAP.md).
 
+## [6.11.0] - 2026-12-28
+### Added
+- Discord: every server can post players logging in and out, chat, and start and stop to a channel, and show chat from Discord in the game. Choose what to share on the new Discord page of the server. Deaths, research, rockets and events from other mods need the mod `open-discord-bridge`, but not its separate bridge program. Set the bot token in `FSM_DISCORD_BOT_TOKEN`, see README
+
 ## [6.10.1] - 2026-12-26
 ### Fixed
 - Docker: Factorio servers save and stop before the container does. Until now every update or restart of the container killed them, and what happened since the last autosave was lost. Set `stop_grace_period: 2m` for an existing container, or Docker still kills them after 10 seconds
