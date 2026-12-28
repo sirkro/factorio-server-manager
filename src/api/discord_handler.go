@@ -16,6 +16,7 @@ var discordChannelID = regexp.MustCompile(`^[0-9]{15,25}$`)
 type discordResponse struct {
 	Settings factorio.DiscordSettings `json:"settings"`
 	Status   discord.Status           `json:"status"`
+	Mod      string                   `json:"mod"` // enabled, disabled or missing
 }
 
 func GetDiscordSettingsHandler(w http.ResponseWriter, r *http.Request) {
@@ -30,7 +31,7 @@ func GetDiscordSettingsHandler(w http.ResponseWriter, r *http.Request) {
 		resp = "server not found"
 		return
 	}
-	resp = discordResponse{manager.DiscordSettings(server.ID), discord.CurrentStatus()}
+	resp = discordResponse{manager.DiscordSettings(server.ID), discord.CurrentStatus(), server.DiscordModState()}
 }
 
 func UpdateDiscordSettingsHandler(w http.ResponseWriter, r *http.Request) {
@@ -63,7 +64,7 @@ func UpdateDiscordSettingsHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	discord.SettingsChanged()
-	resp = discordResponse{settings, discord.CurrentStatus()}
+	resp = discordResponse{settings, discord.CurrentStatus(), server.DiscordModState()}
 }
 
 func TestDiscordHandler(w http.ResponseWriter, r *http.Request) {

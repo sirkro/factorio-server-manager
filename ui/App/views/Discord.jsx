@@ -1,5 +1,5 @@
 import React, {useEffect, useState} from "react";
-import {useParams} from "react-router";
+import {Link, useParams} from "react-router";
 import {useTranslation} from "react-i18next";
 import discordResource from "../../api/resources/discord";
 import ServerScopeHeader from "../components/ServerScopeHeader";
@@ -8,12 +8,15 @@ import Input from "../components/Input";
 import Label from "../components/Label";
 import Button from "../components/Button";
 
+const modOptions = ["deaths", "research", "rockets", "mod_events"];
+
 const Discord = () => {
     const {t} = useTranslation();
     const {serverId} = useParams();
     const [saved, setSaved] = useState(null);
     const [settings, setSettings] = useState(null);
     const [status, setStatus] = useState(null);
+    const [mod, setMod] = useState(null);
     const [isSaving, setIsSaving] = useState(false);
     const [isTesting, setIsTesting] = useState(false);
 
@@ -21,6 +24,7 @@ const Discord = () => {
         setSaved(res.settings);
         setSettings(res.settings);
         setStatus(res.status);
+        setMod(res.mod);
     };
 
     useEffect(() => {
@@ -72,6 +76,7 @@ const Discord = () => {
         </label>
     );
 
+    const modWarning = settings && mod !== "enabled" && modOptions.some(key => settings[key]);
     const isDirty = JSON.stringify(settings) !== JSON.stringify(saved);
 
     return (
@@ -106,6 +111,11 @@ const Discord = () => {
                                     {option("research", t("discord.research"))}
                                     {option("rockets", t("discord.rockets"))}
                                     {option("mod_events", t("discord.mod_events"))}
+                                    {modWarning && <p className="mt-2 text-orange font-bold" role="alert">
+                                        {mod === "disabled" ? t("discord.mod_disabled") : t("discord.mod_missing")}
+                                        {" "}
+                                        <Link className="underline" to={`/servers/${serverId}/mods`}>{t("discord.open_mods")}</Link>
+                                    </p>}
                                 </div>
                                 <div>
                                     <Label text={t("discord.to_game")}/>

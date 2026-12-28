@@ -171,7 +171,7 @@ FSM can post what happens on a server to a Discord channel, and show chat from t
 
 Only logins are on from the start. Servers can share a channel, and their messages then start with the name of the server. FSM only connects to Discord as an online bot while a server receives chat from there, so otherwise the bot looks offline.
 
-FSM reads the file that the mod writes, so the bridge program that belongs to the mod is not needed. Do not run both, or everything is posted twice. Linking players with Discord users and commands in Discord are not supported.
+The Discord page warns when a chosen event needs the mod and it is missing or disabled. FSM reads the file that the mod writes, so the bridge program that belongs to the mod is not needed. Do not run both, or everything is posted twice. Linking players with Discord users and commands in Discord are not supported.
 
 ## Health check
 

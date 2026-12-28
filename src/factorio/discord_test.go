@@ -1,6 +1,7 @@
 package factorio
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -23,4 +24,25 @@ func TestDiscordSettingsAreKept(t *testing.T) {
 	require.NoError(t, loaded.loadCatalog())
 	assert.Equal(t, want, loaded.DiscordSettings("1"))
 	assert.Equal(t, DiscordSettings{Joins: true}, loaded.DiscordSettings("2"))
+}
+
+func TestDiscordModState(t *testing.T) {
+	dir := t.TempDir()
+	server := &Server{ID: "1", Paths: InstancePaths{ModsDir: dir}}
+	write := func(name, text string) {
+		require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte(text), 0644))
+	}
+
+	// still in the list after the file was removed
+	write("mod-list.json", `{"mods":[{"name":"open-discord-bridge","enabled":true}]}`)
+	assert.Equal(t, "missing", server.DiscordModState())
+
+	write("open-discord-bridge_0.2.0.zip", "")
+	assert.Equal(t, "enabled", server.DiscordModState())
+
+	write("mod-list.json", `{"mods":[{"name":"open-discord-bridge","enabled":false}]}`)
+	assert.Equal(t, "disabled", server.DiscordModState())
+
+	write("mod-list.json", `{"mods":[{"name":"base","enabled":true}]}`)
+	assert.Equal(t, "enabled", server.DiscordModState(), "Factorio adds it as enabled")
 }

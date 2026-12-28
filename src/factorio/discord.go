@@ -1,7 +1,10 @@
 package factorio
 
 import (
+	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 )
@@ -91,4 +94,26 @@ func (server *Server) Say(text string) error {
 	server.RconConnected = true
 	_, err := server.Rcon.Write(text)
 	return err
+}
+
+const discordMod = "open-discord-bridge"
+
+// DiscordModState tells whether the server loads the mod that writes the
+// events Factorio does not log: "enabled", "disabled" or "missing".
+func (server *Server) DiscordModState() string {
+	files, _ := filepath.Glob(filepath.Join(server.modsDir(), discordMod+"_*"))
+	if len(files) == 0 {
+		return "missing"
+	}
+	var list ModSimpleList
+	if raw, err := os.ReadFile(filepath.Join(server.modsDir(), "mod-list.json")); err == nil {
+		_ = json.Unmarshal(raw, &list)
+	}
+	for _, mod := range list.Mods {
+		if mod.Name == discordMod && !mod.Enabled {
+			return "disabled"
+		}
+	}
+	// Factorio enables mods that are not in the list
+	return "enabled"
 }
