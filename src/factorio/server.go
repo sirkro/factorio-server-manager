@@ -59,6 +59,7 @@ func (server *Server) SetRunning(newState bool) {
 		server.Running = newState
 		// a start picks up all saved changes, and a stopped server has nothing to restart
 		server.PendingRestart = false
+		notifyRunning(server, newState)
 		response, _ := json.Marshal(server)
 		websocket.WebsocketHub.GetRoom("server_status").Send(string(response))
 		websocket.WebsocketHub.GetRoom("servers").Send(string(response))
@@ -233,6 +234,7 @@ func (server *Server) parseRunningCommand(std io.ReadCloser) (err error) {
 		if err := server.writeLog(text); err != nil {
 			log.Printf("Error: %s", err)
 		}
+		notifyLog(server, text)
 
 		// send the reported line per websocket
 		if server.ID == "" || server.ID == DefaultServerID {

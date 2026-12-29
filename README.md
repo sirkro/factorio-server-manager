@@ -13,6 +13,7 @@ Fork of [OpenFactorioServerManager/factorio-server-manager](https://github.com/O
 * Factorio versions are pinned per server; stab/exp channels change only when you ask
 * Watchdog, RCON status, logs, inline server settings
 * Health endpoint for monitoring, with the number of running servers
+* Discord: logins, chat and other events, chosen per server
 * Help tab with a quick start and a danger zone (wipe or delete a server)
 * Languages: EN, RU
 
@@ -153,6 +154,24 @@ FSM and `cloudflared` run in the same stack. The web UI is only reachable throug
 Back up both folders: `fsm-data` holds the users and save backups, `factorio-server` the servers with their saves and mods. Stopping, restarting or updating the `fsm` container saves and stops the running Factorio servers first, and only those with autostart come back. Docker kills them after 10 seconds unless `stop_grace_period` (or `docker stop -t`) gives them more time, so keep it higher than the time your largest map needs to save.
 
 Every Tuesday the latest release is built again with the newest Debian packages and Go. When something changed, the image replaces `latest` and its version tag, and also gets a tag with the date, such as `6.10.1-20270105`. Use one of those to go back to an earlier build.
+
+## Discord
+
+FSM can post what happens on a server to a Discord channel, and show chat from that channel in the game.
+
+1. Create a bot in the [Discord Developer Portal](https://discord.com/developers/applications) and invite it to your Discord server with the permissions View Channels and Send Messages. For chat from Discord to the game, also turn on **Message Content Intent** under Bot.
+2. Set the bot token in the environment variable `FSM_DISCORD_BOT_TOKEN` for the FSM process, and restart FSM.
+3. Open **Discord** for a server in FSM, enter the channel ID, choose what to share, save, and send a test message.
+
+| Event | Needs |
+|---|---|
+| Players logging in and out, chat, server started and stopped | Nothing else |
+| Chat from Discord to the game | Message Content Intent |
+| Deaths, research, rockets, events from other mods | The mod [open-discord-bridge](https://mods.factorio.com/mod/open-discord-bridge) on the Factorio server |
+
+Only logins are on from the start. Servers can share a channel, and their messages then start with the name of the server. FSM only connects to Discord as an online bot while a server receives chat from there, so otherwise the bot looks offline.
+
+The Discord page warns when a chosen event needs the mod and it is missing or disabled. FSM reads the file that the mod writes, so the bridge program that belongs to the mod is not needed. Do not run both, or everything is posted twice. Linking players with Discord users and commands in Discord are not supported.
 
 ## Health check
 
