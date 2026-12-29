@@ -227,7 +227,11 @@ Every Tuesday the latest release is built again with the newest Debian packages 
 
 ## Discord
 
-FSM can post logins, chat, server start and stop, deaths, research and rockets to a Discord channel, and show chat from that channel in the game. In short:
+FSM can post logins, chat, server start and stop, deaths, research and rockets to a Discord channel, and show chat from that channel in the game.
+
+![Discord settings](screenshots/07-discord.png)
+
+In short:
 
 1. Create a bot in the [Discord Developer Portal](https://discord.com/developers/applications) and invite it to your Discord server with the permissions View Channels and Send Messages.
 2. Set its token in the environment variable `FSM_DISCORD_BOT_TOKEN` for the FSM process, and restart FSM.

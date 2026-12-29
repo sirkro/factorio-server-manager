@@ -2,6 +2,8 @@
 
 FSM (6.12.0 and newer) can post what happens on a Factorio server to a Discord channel, and show chat from that channel in the game. You choose the channel and the events for each server. No other program is needed.
 
+![The Discord page of a server](../screenshots/07-discord.png)
+
 | Event | Needs | From the start |
 |---|---|---|
 | Players logging in and out | | On |
@@ -51,7 +53,9 @@ Run `docker compose up -d`. This restarts FSM and disconnects players. If you us
 3. Enter the channel ID, choose the events and save.
 4. Choose **Send test message**. This is what shows that the token, the channel and the permissions are right.
 
-Changes work at once, without a restart. For deaths, research and rockets, also install the mod open-discord-bridge under **Mods**. The page warns when the mod is missing or disabled.
+Changes work at once, without a restart. For deaths, research and rockets, also install the mod open-discord-bridge under **Mods**. The page warns when the mod is missing or disabled:
+
+<img src="../screenshots/08-discord-mod-missing.png" width="425" alt="Warning that the mod is not installed on the server">
 
 ## Good to know
 
