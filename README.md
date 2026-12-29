@@ -4,6 +4,8 @@ Web UI for running several Factorio servers on one machine: Linux (Docker) or Wi
 
 Fork of [OpenFactorioServerManager/factorio-server-manager](https://github.com/OpenFactorioServerManager/factorio-server-manager), reworked into a multi-server manager with a mod library, backups and a Windows build. History: [CHANGELOG.md](CHANGELOG.md) and [ROADMAP.md](ROADMAP.md). The original changelog is kept in [CHANGELOG-upstream.md](CHANGELOG-upstream.md).
 
+**Documentation:** [Docker Compose](#docker-compose) · [Configuration, updating and logs](docs/configuration.md) · [Discord](docs/discord.md) · [Cloudflare Access](#login-through-cloudflare-access) · [Health check](#health-check) · [Building from source](DEVELOPMENT.md)
+
 ![Servers](screenshots/01-servers.png)
 
 ## Features
@@ -15,7 +17,7 @@ Fork of [OpenFactorioServerManager/factorio-server-manager](https://github.com/O
 * Health endpoint for monitoring, with the number of running servers
 * Discord: logins, chat and other events, chosen per server
 * Help tab with a quick start and a danger zone (wipe or delete a server)
-* Languages: EN, RU
+* Languages: EN, RU, ZH
 
 ![Mod library](screenshots/02-mod-library.png)
 ![Backups](screenshots/03-backups.png)
@@ -24,7 +26,74 @@ Fork of [OpenFactorioServerManager/factorio-server-manager](https://github.com/O
 |---|---|
 | ![Help](screenshots/04-help.png) | ![Russian UI](screenshots/06-ru.png) |
 
-## Quick start: Linux (Docker)
+### What this fork adds
+
+It builds on the multi-server version by [joey00797-cell](https://github.com/joey00797-cell/factorio-server-manager), and adds:
+
+* A public Docker image, `ghcr.io/sirkro/factorio-server-manager`, rebuilt every week with security updates
+* [Discord](docs/discord.md) without a separate bridge program
+* [Login through Cloudflare Access](#login-through-cloudflare-access)
+* A [health check](#health-check) for monitoring
+* Factorio servers are saved and stopped before the container stops
+* Security fixes, see the [changelog](CHANGELOG.md)
+
+## Docker Compose
+
+The shortest way to a setup that is easy to keep and update. You need Docker with Compose on a Linux machine (x86-64).
+
+1. In a new folder, create the data folders and the file that otherwise comes from the setup wizard. FSM does not start without it:
+
+   ```bash
+   mkdir -p fsm-data factorio-server
+   cat > fsm-data/setup.conf << 'CONF'
+   HOST_IP=192.168.1.10
+   HTTP_PORT=8080
+   UDP_START=34197
+   UDP_END=34206
+   CONF
+   ```
+
+   Use the IP address of your machine. These values are only shown in the startup banner.
+
+2. Create `docker-compose.yml`:
+
+   ```yaml
+   services:
+     fsm:
+       image: ghcr.io/sirkro/factorio-server-manager:6.12.0
+       container_name: fsm
+       restart: unless-stopped
+       stop_grace_period: 2m # time to save and stop the Factorio servers
+       environment:
+         FSM_SERVER_IP: 192.168.1.10 # the address players connect to
+         FSM_GAME_PORT_RANGE: 34197-34206 # the same ports as below
+       ports:
+         - "8080:80"
+         - "34197-34206:34197-34206/udp"
+       volumes:
+         - ./fsm-data:/opt/fsm-data
+         - ./factorio-server:/opt/factorio-server
+       healthcheck:
+         test: ["CMD", "curl", "-fsS", "http://localhost/health"]
+         interval: 30s
+         timeout: 5s
+         retries: 3
+         start_period: 30s
+   ```
+
+3. Start it, and read the initial password of the user `admin`:
+
+   ```bash
+   docker compose up -d --wait
+   sudo cat fsm-data/admin-credentials.txt
+   ```
+
+4. Open `http://192.168.1.10:8080`, log in and change the password under Users. This also removes the file.
+5. Create a server, choose a Factorio version and start it. Turn on autostart if it should come back after a restart.
+
+Do not publish the web interface to the internet like this. See [security](docs/configuration.md#security), [all settings](docs/configuration.md#environment-variables) and [updating](docs/configuration.md#updating).
+
+## Quick start: Linux (Docker) with the setup wizard
 
 ```bash
 docker run -it --rm --network host \
@@ -126,11 +195,12 @@ FSM and `cloudflared` run in the same stack. The web UI is only reachable throug
    ```yaml
    services:
      fsm:
-       image: ghcr.io/sirkro/factorio-server-manager:6.10.1
+       image: ghcr.io/sirkro/factorio-server-manager:6.12.0
        restart: unless-stopped
        stop_grace_period: 2m
        environment:
          FSM_SERVER_IP: ${FSM_SERVER_IP}
+         FSM_GAME_PORT_RANGE: 34197-34206
          FSM_CF_ACCESS_TEAM_DOMAIN: ${FSM_CF_ACCESS_TEAM_DOMAIN}
          FSM_CF_ACCESS_AUD: ${FSM_CF_ACCESS_AUD}
        ports:
@@ -149,29 +219,21 @@ FSM and `cloudflared` run in the same stack. The web UI is only reachable throug
          - fsm
    ```
 
-6. Start it with `docker compose up -d` and open the hostname. `docker compose logs fsm` should show `Cloudflare Access login enabled for ...`, The initial password for the `admin` user is in `fsm-data/admin-credentials.txt`, not in the log. Log in with it and set your email under Users, see above.
+6. Start it with `docker compose up -d` and open the hostname. `docker compose logs fsm` should show `Cloudflare Access login enabled for ...`. The initial password for the `admin` user is in `fsm-data/admin-credentials.txt`, not in the log. Log in with it and set your email under Users, see above.
 
 Back up both folders: `fsm-data` holds the users and save backups, `factorio-server` the servers with their saves and mods. Stopping, restarting or updating the `fsm` container saves and stops the running Factorio servers first, and only those with autostart come back. Docker kills them after 10 seconds unless `stop_grace_period` (or `docker stop -t`) gives them more time, so keep it higher than the time your largest map needs to save.
 
-Every Tuesday the latest release is built again with the newest Debian packages and Go. When something changed, the image replaces `latest` and its version tag, and also gets a tag with the date, such as `6.10.1-20270105`. Use one of those to go back to an earlier build.
+Every Tuesday the latest release is built again with the newest Debian packages and Go. When something changed, the image replaces `latest` and its version tag, and also gets a tag with the date, such as `6.12.0-20270105`. Use one of those to go back to an earlier build.
 
 ## Discord
 
-FSM can post what happens on a server to a Discord channel, and show chat from that channel in the game.
+FSM can post logins, chat, server start and stop, deaths, research and rockets to a Discord channel, and show chat from that channel in the game. In short:
 
-1. Create a bot in the [Discord Developer Portal](https://discord.com/developers/applications) and invite it to your Discord server with the permissions View Channels and Send Messages. For chat from Discord to the game, also turn on **Message Content Intent** under Bot.
-2. Set the bot token in the environment variable `FSM_DISCORD_BOT_TOKEN` for the FSM process, and restart FSM.
+1. Create a bot in the [Discord Developer Portal](https://discord.com/developers/applications) and invite it to your Discord server with the permissions View Channels and Send Messages.
+2. Set its token in the environment variable `FSM_DISCORD_BOT_TOKEN` for the FSM process, and restart FSM.
 3. Open **Discord** for a server in FSM, enter the channel ID, choose what to share, save, and send a test message.
 
-| Event | Needs |
-|---|---|
-| Players logging in and out, chat, server started and stopped | Nothing else |
-| Chat from Discord to the game | Message Content Intent |
-| Deaths, research, rockets, events from other mods | The mod [open-discord-bridge](https://mods.factorio.com/mod/open-discord-bridge) on the Factorio server |
-
-Only logins are on from the start. Servers can share a channel, and their messages then start with the name of the server. FSM only connects to Discord as an online bot while a server receives chat from there, so otherwise the bot looks offline.
-
-The Discord page warns when a chosen event needs the mod and it is missing or disabled. FSM reads the file that the mod writes, so the bridge program that belongs to the mod is not needed. Do not run both, or everything is posted twice. Linking players with Discord users and commands in Discord are not supported.
+Deaths, research and rockets need the mod [open-discord-bridge](https://mods.factorio.com/mod/open-discord-bridge) on the Factorio server, but not the bridge program that belongs to it. See [docs/discord.md](docs/discord.md) for every step, moving from the bridge program, and what to do when nothing is posted.
 
 ## Health check
 
@@ -200,10 +262,10 @@ With macvlan and another `HTTP_PORT` than 80, add the port to the URL.
 See [DEVELOPMENT.md](DEVELOPMENT.md).
 
 ## Contributing
-1. Fork it, use `develop` as the base branch
+1. Fork it, use `master` as the base branch
 2. Create a feature branch, commit, push
-3. Add a line to CHANGELOG.md and ROADMAP.md
-4. Open a pull request against `develop`
+3. Add a line to CHANGELOG.md
+4. Open a pull request against `master`
 
 ## Credits
 * Original project: **Mitch Roote**, [knoxfighter](https://github.com/knoxfighter), [Jannaahs](https://github.com/jannaahs) and [all contributors](https://github.com/OpenFactorioServerManager/factorio-server-manager/graphs/contributors)

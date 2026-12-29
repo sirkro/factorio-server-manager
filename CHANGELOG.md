@@ -2,9 +2,9 @@
 
 Changes of this fork. History of the original project: [CHANGELOG-upstream.md](CHANGELOG-upstream.md). Detailed items: [ROADMAP.md](ROADMAP.md).
 
-## [6.11.0] - 2026-12-28
+## [6.12.0] - 2026-12-29
 ### Added
-- Discord: every server can post players logging in and out, chat, and start and stop to a channel, and show chat from Discord in the game. Choose what to share on the new Discord page of the server. Deaths, research, rockets and events from other mods need the mod `open-discord-bridge`, but not its separate bridge program. Set the bot token in `FSM_DISCORD_BOT_TOKEN`, see README
+- Discord: every server can post players logging in and out, chat, and start and stop to a channel, and show chat from Discord in the game. Choose what to share on the new Discord page of the server. Deaths, research, rockets and events from other mods need the mod `open-discord-bridge`, but not its separate bridge program. Set the bot token in `FSM_DISCORD_BOT_TOKEN`, see [docs/discord.md](docs/discord.md)
 
 ## [6.10.1] - 2026-12-26
 ### Fixed
