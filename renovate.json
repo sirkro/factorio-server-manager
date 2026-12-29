@@ -20,6 +20,12 @@
       "groupName": "weekly updates"
     },
     {
+      "description": "From 1.68.0 the module is called gopkg.in/ini.v1, and go.sum cannot be updated under the old name",
+      "matchDatasources": ["go"],
+      "matchPackageNames": ["github.com/go-ini/ini"],
+      "allowedVersions": "<1.68.0"
+    },
+    {
       "description": "Built locally by scripts/docker-windows-test.ps1",
       "matchDatasources": ["docker"],
       "matchPackageNames": ["factorio-server-manager"],
