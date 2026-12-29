@@ -8,15 +8,15 @@ ENV FACTORIO_ROOT=/go/src/factorio-server-manager
 RUN mkdir -p ${GOPATH}/bin
 WORKDIR $FACTORIO_ROOT
 
-# Кешируем Go зависимости отдельно
+# Cache the Go dependencies separately
 COPY src/go.mod src/go.sum ./src/
 RUN cd src && go mod download
 
-# Кешируем npm зависимости отдельно
+# Cache the npm dependencies separately
 COPY package.json package-lock.json ./
 RUN npm ci
 
-# Копируем остальное
+# Copy the rest
 COPY ./ ./
 
 COPY docker/build-release.sh /usr/local/bin/build-release.sh

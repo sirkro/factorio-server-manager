@@ -1,6 +1,6 @@
-# Running FSM (develop branch)
+# Building and running from source
 
-This branch uses a custom two-stage Docker build and bind mounts instead of named volumes.
+To only run FSM, use the [published image](README.md#docker-compose). This builds your own with a two-stage Docker build and bind mounts.
 
 ## Prerequisites
 
@@ -132,7 +132,7 @@ fsm-clean() {
     rm -f /tmp/Dockerfile-run
     echo "removed: /tmp/fsm-output2, /tmp/Dockerfile-run"
 
-    read -p "Удалить /opt/fsm-data и /opt/factorio-server? [y/N] " confirm
+    read -p "Delete /opt/fsm-data and /opt/factorio-server? [y/N] " confirm
     if [ "$confirm" = "y" ] || [ "$confirm" = "Y" ]; then
         rm -rf /opt/fsm-data /opt/factorio-server
         echo "removed: /opt/fsm-data, /opt/factorio-server"
